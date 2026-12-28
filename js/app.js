@@ -25,6 +25,37 @@
     const digits = String(raw || "").replace(/\D/g, "").slice(-10);
     return /^[6-9]\d{9}$/.test(digits) ? digits : null;
   }
+  const debounce = (fn, ms) => { let h; return (...a) => { clearTimeout(h); h = setTimeout(() => fn(...a), ms); }; };
+  // Reject if a network call hangs (~10s) so the UI never spins forever.
+  function withTimeout(promise, ms, label) {
+    let h;
+    const timeout = new Promise((_, reject) => {
+      h = setTimeout(() => reject(new Error(
+        "Connection is slow — " + (label || "that") + " timed out. Please check your internet and try again, or call +91 85720 10111.")), ms || 10000);
+    });
+    return Promise.race([promise, timeout]).finally(() => clearTimeout(h));
+  }
+  // Client-side anti-spam throttle: max N submissions per window per device.
+  const THROTTLE = { limit: 3, windowMs: 10 * 60 * 1000 };
+  function throttleCheck(kind) {
+    try {
+      const now = Date.now();
+      const key = "ug_submit_" + kind;
+      const hits = (JSON.parse(localStorage.getItem(key) || "[]"))
+        .filter((ts) => now - ts < THROTTLE.windowMs);
+      if (hits.length >= THROTTLE.limit) {
+        return Math.ceil((THROTTLE.windowMs - (now - hits[0])) / 60000);
+      }
+      hits.push(now);
+      localStorage.setItem(key, JSON.stringify(hits));
+      return 0;
+    } catch (e) { return 0; }
+  }
+  // Honeypot: hidden field only bots fill. Returns true if filled.
+  const honeypotTripped = (form) => {
+    const hp = form && form.elements.namedItem("website");
+    return !!(hp && hp.value.trim());
+  };
   let toastTimer = null;
   function toast(msg) {
     const t = $("#toast");
@@ -174,7 +205,7 @@
     async add(coll, data) {
       const record = Object.assign({ id: uid(), createdAt: nowISO() }, data);
       if (FIREBASE_MODE) {
-        await fbDb.collection(coll).doc(record.id).set(record);
+        await withTimeout(fbDb.collection(coll).doc(record.id).set(record), 10000, "saving");
       } else {
         const rows = localStore.read(coll);
         rows.unshift(record);
@@ -184,7 +215,7 @@
     },
     async list(coll) {
       if (FIREBASE_MODE) {
-        const snap = await fbDb.collection(coll).get();
+        const snap = await withTimeout(fbDb.collection(coll).get(), 10000, "loading");
         const rows = snap.docs.map((d) => Object.assign({ id: d.id }, d.data()));
         rows.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
         return rows;
@@ -193,17 +224,24 @@
     },
     async update(coll, id, patch) {
       if (FIREBASE_MODE) {
-        await fbDb.collection(coll).doc(id).update(patch);
+        await withTimeout(fbDb.collection(coll).doc(id).update(patch), 10000, "updating");
       } else {
         const rows = localStore.read(coll);
         const row = rows.find((r) => r.id === id);
         if (row) { Object.assign(row, patch); localStore.write(coll, rows); }
       }
     },
+    async remove(coll, id) {
+      if (FIREBASE_MODE) {
+        await withTimeout(fbDb.collection(coll).doc(id).delete(), 10000, "deleting");
+      } else {
+        localStore.write(coll, localStore.read(coll).filter((r) => r.id !== id));
+      }
+    },
     async loadSettings() {
       if (FIREBASE_MODE) {
         try {
-          const doc = await fbDb.collection("settings").doc("site").get();
+          const doc = await withTimeout(fbDb.collection("settings").doc("site").get(), 10000, "loading settings");
           if (doc.exists) {
             settings = Object.assign({}, DEFAULT_SETTINGS, settings, doc.data());
           }
@@ -215,14 +253,53 @@
       settings = Object.assign({}, settings, next);
       localStorage.setItem("ug_settings", JSON.stringify(settings));
       if (FIREBASE_MODE) {
-        await fbDb.collection("settings").doc("site").set({
+        await withTimeout(fbDb.collection("settings").doc("site").set({
           adminEmail: settings.adminEmail,
           razorpayKeyId: settings.razorpayKeyId
-        }, { merge: true });
+        }, { merge: true }), 10000, "saving settings");
       }
       return settings;
     }
   };
+
+  /* ---------------- Error tracking (free, self-hosted) ----------------
+     Logs JS errors to Firestore `errors` (create-only for public,
+     admin-only read/delete) so the owner sees site problems in
+     Admin → Site Errors. Throttled to 5/session, deduped, and
+     NEVER includes personal data (no names/phones/form values). */
+  let errorsLogged = 0;
+  const errorsSeen = new Set();
+  function logSiteError(message, source) {
+    try {
+      const msg = String(message || "Unknown error").slice(0, 300);
+      if (errorsLogged >= 5 || errorsSeen.has(msg)) return;
+      errorsSeen.add(msg);
+      errorsLogged += 1;
+      const record = {
+        id: uid(),
+        createdAt: nowISO(),
+        message: msg,
+        source: String(source || "").slice(0, 120),
+        page: (location.pathname + location.hash).slice(0, 120),
+        userAgent: navigator.userAgent.slice(0, 160)
+      };
+      if (FIREBASE_MODE) {
+        withTimeout(fbDb.collection("errors").doc(record.id).set(record), 8000, "error log")
+          .catch(() => { /* never surface logging failures */ });
+      } else {
+        const rows = localStore.read("errors");
+        rows.unshift(record);
+        localStore.write("errors", rows.slice(0, 50));
+      }
+    } catch (e) { /* ignore */ }
+  }
+  window.addEventListener("error", (e) => {
+    if (e && e.message) logSiteError(e.message, e.filename ? e.filename.split("/").pop() + ":" + e.lineno : "window.onerror");
+  });
+  window.addEventListener("unhandledrejection", (e) => {
+    const r = e && e.reason;
+    logSiteError(r && r.message ? r.message : String(r || "Unhandled rejection"), "unhandledrejection");
+  });
 
   /* ---------------- State ---------------- */
   let vegOnly = localStorage.getItem("ug_vegOnly") === "1";
@@ -306,7 +383,7 @@
       </div>`;
     }
     return `<article class="menu-item" id="item-${menuKey}-${catId}-${slugify(item.name)}">
-      <img class="menu-item-thumb" src="${itemThumb(item.name, catId)}" alt="${esc(item.name)}" loading="lazy">
+      <img class="menu-item-thumb" src="${itemThumb(item.name, catId)}" alt="${esc(item.name)}" loading="lazy" width="68" height="68">
       <div class="menu-item-info">
         <div class="menu-item-name">${vegMarkHTML(isVegShown)}${esc(item.name)}</div>
         ${item.desc ? `<p class="menu-item-desc">${esc(item.desc)}</p>` : ""}
@@ -351,7 +428,7 @@
 
 
   /* ---------------- Item imagery (Unsplash, mapped by keyword/category) ---------------- */
-  const UIMG = (id, w) => `https://images.unsplash.com/photo-${id}?q=80&w=${w || 300}&auto=format&fit=crop`;
+  const UIMG = (id, w) => `https://images.unsplash.com/photo-${id}?q=80&w=${w || 300}&fm=webp&fit=crop`; // WebP: smaller, faster
   const IMG = {
     thali: "1626777552726-4a6b54c97e46", spread: "1585937421612-70a008356fbe",
     curryNaan: "1565557623262-b51c2513a641", butterChicken: "1631452180519-c014fe946bc7",
@@ -444,6 +521,27 @@
 
   const menuState = { restaurant: { query: "" }, bar: { query: "" } };
   let spyObserver = null;
+  const menuRenderedOnce = { restaurant: false, bar: false };
+  const menuSkeletonPending = { restaurant: false, bar: false };
+  const skeletonCard = () => `<div class="skeleton-card" aria-hidden="true">
+      <div class="skeleton skeleton--title"></div>
+      <div class="skeleton-row"><div class="skeleton skeleton--thumb"></div><div class="skeleton-lines"><div class="skeleton skeleton--line"></div><div class="skeleton skeleton--line short"></div></div></div>
+      <div class="skeleton-row"><div class="skeleton skeleton--thumb"></div><div class="skeleton-lines"><div class="skeleton skeleton--line"></div><div class="skeleton skeleton--line short"></div></div></div>
+      <div class="skeleton-row"><div class="skeleton skeleton--thumb"></div><div class="skeleton-lines"><div class="skeleton skeleton--line"></div><div class="skeleton skeleton--line short"></div></div></div>
+    </div>`;
+  function showMenuSkeleton(menuKey) {
+    $("#" + menuKey + "Menu").innerHTML =
+      `<div class="menu-grid" role="status" aria-label="Loading menu">${skeletonCard()}${skeletonCard()}</div>`;
+  }
+  function showFavouritesSkeleton() {
+    $("#signatureGrid").innerHTML = Array.from({ length: 6 }, () => `
+      <div class="skeleton-card" aria-hidden="true">
+        <div class="skeleton skeleton--media"></div>
+        <div class="skeleton skeleton--title"></div>
+        <div class="skeleton skeleton--line"></div>
+        <div class="skeleton skeleton--line short"></div>
+      </div>`).join("");
+  }
 
   function renderMenu(menuKey) {
     const body = $("#" + menuKey + "Menu");
@@ -536,7 +634,7 @@
     if (!input.value.trim()) { box.hidden = true; box.innerHTML = ""; return; }
     box.innerHTML = hits.length ? hits.map((h, i) => `
       <button type="button" class="search-suggest-item${i === 0 ? " active" : ""}" data-suggest="${menuKey}" data-cat="${h.catId}" data-name="${esc(h.item.name)}">
-        <img src="${itemThumb(h.item.name, h.catId, 200)}" alt="" loading="lazy">
+        <img src="${itemThumb(h.item.name, h.catId, 200)}" alt="" loading="lazy" width="42" height="42">
         <span class="search-suggest-main">
           <span class="search-suggest-name">${vegMarkHTML(h.item.veg)}${esc(h.item.name)}</span>
           <span class="search-suggest-cat">${esc(h.catTitle)}</span>
@@ -566,19 +664,19 @@
 
   /* ---------------- House favourites (home) ---------------- */
   const SIGNATURES = [
-    { name: "Family Combo (Veg, serves 4)", label: "Family Combo Veg", img: "https://images.unsplash.com/photo-1626777552726-4a6b54c97e46?q=80&w=800&auto=format&fit=crop", alt: "Vegetarian Indian thali with curries, rice and breads", price: 1199, veg: 1, desc: "Assorted starters, two mains, dal, rice/biryani, breads, dessert & soft drinks — a feast for four." },
-    { name: "Family Combo (Non-Veg, serves 4)", label: "Family Combo Non-Veg", img: "https://images.unsplash.com/photo-1585937421612-70a008356fbe?q=80&w=800&auto=format&fit=crop", alt: "Indian curries and rice spread", price: 1499, veg: 0, desc: "Assorted starters, two mains, dal, rice/biryani, breads, dessert & soft drinks — a feast for four." },
-    { name: "Grub-Shub LIIT + Snacks", label: "Grub-Shub LIIT + Snacks", img: "https://images.unsplash.com/photo-1551538827-9c037cb4f32a?q=80&w=800&auto=format&fit=crop", alt: "Tall LIIT cocktail being poured over ice and mint", price: 599, veg: 1, desc: "A 500 ml L.I.I.T. (Classic / Cranberry / Masala / Spicy Jamun) with spring rolls, fries, onion rings or crackling corn." },
-    { name: "Paneer Tikka", label: "Paneer Tikka", img: "https://images.unsplash.com/photo-1567188040759-fb8a883dc6d8?q=80&w=800&auto=format&fit=crop", alt: "Charred paneer tikka on a sizzler plate", price: 285, veg: 1, desc: "Charred cottage cheese — Classic, Malai, Hariyali or Achari, straight from the tandoor." },
-    { name: "Butter Chicken", label: "Butter Chicken", img: "https://images.unsplash.com/photo-1631452180519-c014fe946bc7?q=80&w=800&auto=format&fit=crop", alt: "Butter chicken curry in a copper bowl with rice", price: 365, veg: 0, desc: "Old-Delhi style chicken in a silky tomato-makhani gravy. The house legend." },
-    { name: "Kunafa Gulab Jamun", label: "Kunafa Gulab Jamun", img: "https://images.unsplash.com/photo-1666190092159-3171cf0fbb12?q=80&w=800&auto=format&fit=crop", alt: "Golden gulab jamun dessert", price: 195, veg: 1, desc: "Warm gulab jamun wrapped in crisp kunafa — the sweet ending Ambala talks about." }
+    { name: "Family Combo (Veg, serves 4)", label: "Family Combo Veg", img: "https://images.unsplash.com/photo-1626777552726-4a6b54c97e46?q=80&w=800&fm=webp&fit=crop", alt: "Vegetarian Indian thali with curries, rice and breads", price: 1199, veg: 1, desc: "Assorted starters, two mains, dal, rice/biryani, breads, dessert & soft drinks — a feast for four." },
+    { name: "Family Combo (Non-Veg, serves 4)", label: "Family Combo Non-Veg", img: "https://images.unsplash.com/photo-1585937421612-70a008356fbe?q=80&w=800&fm=webp&fit=crop", alt: "Indian curries and rice spread", price: 1499, veg: 0, desc: "Assorted starters, two mains, dal, rice/biryani, breads, dessert & soft drinks — a feast for four." },
+    { name: "Grub-Shub LIIT + Snacks", label: "Grub-Shub LIIT + Snacks", img: "https://images.unsplash.com/photo-1551538827-9c037cb4f32a?q=80&w=800&fm=webp&fit=crop", alt: "Tall LIIT cocktail being poured over ice and mint", price: 599, veg: 1, desc: "A 500 ml L.I.I.T. (Classic / Cranberry / Masala / Spicy Jamun) with spring rolls, fries, onion rings or crackling corn." },
+    { name: "Paneer Tikka", label: "Paneer Tikka", img: "https://images.unsplash.com/photo-1567188040759-fb8a883dc6d8?q=80&w=800&fm=webp&fit=crop", alt: "Charred paneer tikka on a sizzler plate", price: 285, veg: 1, desc: "Charred cottage cheese — Classic, Malai, Hariyali or Achari, straight from the tandoor." },
+    { name: "Butter Chicken", label: "Butter Chicken", img: "https://images.unsplash.com/photo-1631452180519-c014fe946bc7?q=80&w=800&fm=webp&fit=crop", alt: "Butter chicken curry in a copper bowl with rice", price: 365, veg: 0, desc: "Old-Delhi style chicken in a silky tomato-makhani gravy. The house legend." },
+    { name: "Kunafa Gulab Jamun", label: "Kunafa Gulab Jamun", img: "https://images.unsplash.com/photo-1666190092159-3171cf0fbb12?q=80&w=800&fm=webp&fit=crop", alt: "Golden gulab jamun dessert", price: 195, veg: 1, desc: "Warm gulab jamun wrapped in crisp kunafa — the sweet ending Ambala talks about." }
   ];
   function renderSignatures() {
     const grid = $("#signatureGrid");
     const list = vegOnly ? SIGNATURES.filter((s) => s.veg) : SIGNATURES;
     grid.innerHTML = list.map((s) => `
       <article class="fav-card">
-        <div class="fav-media"><img src="${s.img}" alt="${esc(s.alt)}" loading="lazy"></div>
+        <div class="fav-media"><img src="${s.img}" alt="${esc(s.alt)}" loading="lazy" width="800" height="450"></div>
         <div class="fav-body">
           <h3>${vegMarkHTML(!!s.veg)}${esc(s.label)}</h3>
           <p>${esc(s.desc)}</p>
@@ -679,7 +777,20 @@
     $("#checkoutError").hidden = true;
   }
 
+  let orderInFlight = false;
   async function placeOrder(formData) {
+    if (orderInFlight) throw new Error("Your order is already being placed — please wait a moment.");
+    // Idempotency: same cart + phone within 60s = same order, no duplicate.
+    const fingerprint = formData.phone + "|" + cart.map((l) => l.key + "x" + l.qty).sort().join(",");
+    try {
+      const last = JSON.parse(localStorage.getItem("ug_last_order") || "null");
+      if (last && last.fingerprint === fingerprint && Date.now() - last.at < 60000) {
+        throw new Error("This exact order was just placed (Bill " + (last.billNo || "") +
+          "). If you need another, please wait a minute or call +91 85720 10111.");
+      }
+    } catch (e) { if (e.message && e.message.startsWith("This exact")) throw e; }
+    orderInFlight = true;
+    try {
     const totals = gstBreakdown(cartTotal());
     const order = {
       billNo: makeBillNo(),
@@ -705,11 +816,18 @@
       order.paymentStatus = "Paid (verify in Razorpay dashboard)";
     }
     const saved = await DB.add("orders", order);
+    try {
+      localStorage.setItem("ug_last_order", JSON.stringify(
+        { fingerprint, at: Date.now(), billNo: saved.billNo }));
+    } catch (e) { /* ignore */ }
     cart = [];
     saveCart();
     renderCart();
     refreshAddControls();
     return saved;
+    } finally {
+      orderInFlight = false;
+    }
   }
 
   function payWithRazorpay(order) {
@@ -985,7 +1103,7 @@
 
   async function adminLogin(email, password) {
     if (FIREBASE_MODE) {
-      const cred = await fbAuth.signInWithEmailAndPassword(email, password);
+      const cred = await withTimeout(fbAuth.signInWithEmailAndPassword(email, password), 10000, "login");
       if (cred.user.email.toLowerCase() !== settings.adminEmail.toLowerCase()) {
         await fbAuth.signOut();
         throw new Error("This account is not the admin. Use " + settings.adminEmail);
@@ -999,10 +1117,23 @@
     adminAuthed = true;
   }
 
+  let adminDataCache = { orders: [], bookings: [], feedback: [] };
   async function refreshAdmin() {
-    const [orders, bookings, feedback] = await Promise.all([
-      DB.list("orders"), DB.list("bookings"), DB.list("feedback")
+    const [orders, bookings, feedback, siteErrors] = await Promise.all([
+      DB.list("orders"), DB.list("bookings"), DB.list("feedback"),
+      DB.list("errors").catch(() => [])
     ]);
+    adminDataCache = { orders, bookings, feedback };
+    // Monthly backup reminder (free path: manual JSON export)
+    const lastBackup = Number(localStorage.getItem("ug_last_backup") || 0);
+    const backupDue = !lastBackup || Date.now() - lastBackup > 30 * 24 * 60 * 60 * 1000;
+    const banner = $("#backupBanner");
+    if (banner) {
+      banner.hidden = !backupDue;
+      banner.textContent = lastBackup
+        ? "⚠️ Last data backup was over a month ago. Download a fresh backup from Settings → Backup."
+        : "⚠️ No data backup yet. Download one from Settings → Backup — it takes 5 seconds.";
+    }
     const revenue = orders.reduce((s, o) => s + (Number(o.total) || 0), 0);
     const avg = feedback.length
       ? (feedback.reduce((s, f) => s + (Number(f.rating) || 0), 0) / feedback.length).toFixed(1)
@@ -1068,12 +1199,52 @@
       </article>`).join("")
       : `<p class="admin-empty">No feedback yet. After-order feedback will appear here.</p>`;
 
+    const errTab = $("#adminTab-errors");
+    if (errTab) {
+      errTab.innerHTML = siteErrors.length ? siteErrors.slice(0, 50).map((er) => `
+        <article class="admin-record">
+          <div class="admin-record-head"><strong>${esc(er.message || "Error")}</strong>
+          <span class="status-pill pending">${esc(er.source || "")}</span></div>
+          <p class="meta">${fmtDate(er.createdAt)} · ${esc(er.page || "")}</p>
+          <p class="meta">${esc(er.userAgent || "")}</p>
+          <div class="admin-actions"><button data-delete-error="${esc(er.id)}">Dismiss</button></div>
+        </article>`).join("")
+        : `<p class="admin-empty">No site errors logged. 🎉 If customers hit a problem, it will appear here.</p>`;
+    }
+
     const form = $("#settingsForm");
     fv(form, "adminEmail").value = settings.adminEmail;
     fv(form, "razorpayKeyId").value = settings.razorpayKeyId || "";
     fv(form, "demoPassword").value = settings.demoPassword || "";
     $("#demoPasswordField").style.display = FIREBASE_MODE ? "none" : "";
     $("#demoPasswordNote").style.display = FIREBASE_MODE ? "none" : "";
+  }
+
+  /* ---------------- Backup (free manual export) ----------------
+     Firebase scheduled backups need the paid Blaze plan, so the
+     free path is this one-tap JSON export from the admin panel. */
+  async function downloadBackup() {
+    const [orders, bookings, feedback] = await Promise.all([
+      DB.list("orders"), DB.list("bookings"), DB.list("feedback")
+    ]);
+    const payload = {
+      exportedAt: nowISO(),
+      restaurant: RESTAURANT.name,
+      version: 1,
+      counts: { orders: orders.length, bookings: bookings.length, feedback: feedback.length },
+      orders, bookings, feedback,
+      settings: { adminEmail: settings.adminEmail, razorpayKeyId: settings.razorpayKeyId || "" }
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "usa-gardens-backup-" + new Date().toISOString().slice(0, 10) + ".json";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    localStorage.setItem("ug_last_backup", String(Date.now()));
+    const banner = $("#backupBanner");
+    if (banner) banner.hidden = true;
+    toast("Backup downloaded — keep it safe 📦");
   }
 
   /* ---------------- Routing ---------------- */
@@ -1105,7 +1276,19 @@
     if (view === "checkout" && !cart.length) view = "home";
     VIEWS.forEach((v) => { $("#view-" + v).hidden = v !== view; });
     $$("[data-nav]").forEach((a) => a.classList.toggle("active", a.dataset.nav === view));
-    if (view === "restaurant" || view === "bar") renderMenu(view);
+    if (view === "restaurant" || view === "bar") {
+      if (!menuRenderedOnce[view]) {
+        menuRenderedOnce[view] = true;
+        menuSkeletonPending[view] = true;
+        showMenuSkeleton(view);
+        setTimeout(() => {
+          menuSkeletonPending[view] = false;
+          if (currentView === view) renderMenu(view);
+        }, 350);
+      } else if (!menuSkeletonPending[view]) {
+        renderMenu(view);
+      }
+    }
     if (view === "checkout") renderCheckout();
     if (view === "admin") showAdmin();
   }
@@ -1128,10 +1311,13 @@
 
     ["restaurant", "bar"].forEach((menuKey) => {
       const input = $("#" + menuKey + "Search");
-      input.addEventListener("input", (e) => {
-        menuState[menuKey].query = e.target.value;
+      const debouncedSearch = debounce(() => {
         renderMenu(menuKey);
         renderSuggestions(menuKey);
+      }, 150);
+      input.addEventListener("input", (e) => {
+        menuState[menuKey].query = e.target.value;
+        debouncedSearch();
       });
       input.addEventListener("focus", () => renderSuggestions(menuKey));
       input.addEventListener("keydown", (e) => {
@@ -1238,6 +1424,12 @@
       if (bookingStatus) {
         await DB.update("bookings", bookingStatus.dataset.id, { status: bookingStatus.dataset.bookingStatus });
         refreshAdmin(); toast("Booking updated");
+        return;
+      }
+      const delErr = e.target.closest("[data-delete-error]");
+      if (delErr) {
+        await DB.remove("errors", delErr.dataset.deleteError);
+        refreshAdmin(); toast("Error dismissed");
       }
     });
 
@@ -1266,10 +1458,17 @@
     $("#checkoutForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       const form = e.target;
+      if (honeypotTripped(form)) { form.reset(); toast("Thank you!"); return; }
       const err = $("#checkoutError");
       const phone = validPhone(fv(form, "phone").value);
       if (!fv(form, "name").value.trim()) { err.textContent = "Please enter your name."; err.hidden = false; return; }
       if (!phone) { err.textContent = "Please enter a valid 10-digit mobile number."; err.hidden = false; return; }
+      const waitMin = throttleCheck("orders");
+      if (waitMin) {
+        err.textContent = "Too many order attempts from this device. Please wait " + waitMin +
+          " minute(s), or call +91 85720 10111 to order.";
+        err.hidden = false; return;
+      }
       err.hidden = true;
       const btn = $("#placeOrderBtn");
       btn.disabled = true;
@@ -1321,7 +1520,11 @@
     });
     $("#feedbackForm").addEventListener("submit", async (e) => {
       e.preventDefault();
+      if (honeypotTripped(e.target)) { $("#successModal").hidden = true; return; }
       if (!feedbackRating) { toast("Please tap the stars to rate us"); return; }
+      const fbBtn = $("#submitFeedbackBtn");
+      if (fbBtn.disabled) return;
+      fbBtn.disabled = true;
       try {
         await DB.add("feedback", {
           orderId: lastOrder ? lastOrder.id : "",
@@ -1342,6 +1545,8 @@
         }
       } catch (ex) {
         toast("Feedback could not be saved. Please try again.");
+      } finally {
+        fbBtn.disabled = false;
       }
     });
 
@@ -1360,7 +1565,11 @@
     });
     $("#feedbackForm2").addEventListener("submit", async (e) => {
       e.preventDefault();
+      if (honeypotTripped(e.target)) { e.target.reset(); return; }
       if (!feedbackRating2) { toast("Please tap the stars to rate us"); return; }
+      const fb2Btn = e.target.querySelector('button[type="submit"]');
+      if (fb2Btn.disabled) return;
+      fb2Btn.disabled = true;
       try {
         await DB.add("feedback", {
           orderId: "",
@@ -1375,12 +1584,15 @@
         toast("Thank you for your feedback! ★");
       } catch (ex) {
         toast("Feedback could not be saved. Please try again.");
+      } finally {
+        fb2Btn.disabled = false;
       }
     });
 
     $("#bookingForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       const form = e.target;
+      if (honeypotTripped(form)) { form.reset(); toast("Thank you!"); return; }
       const err = $("#bookingError");
       const phone = validPhone(fv(form, "phone").value);
       if (!fv(form, "name").value.trim()) { err.textContent = "Please enter your name."; err.hidden = false; return; }
@@ -1388,7 +1600,17 @@
       if (!fv(form, "date").value || !fv(form, "time").value || !fv(form, "guests").value) {
         err.textContent = "Please choose date, time and number of guests."; err.hidden = false; return;
       }
+      const waitMinB = throttleCheck("bookings");
+      if (waitMinB) {
+        err.textContent = "Too many booking attempts from this device. Please wait " + waitMinB +
+          " minute(s), or call +91 85720 10111 to book.";
+        err.hidden = false; return;
+      }
       err.hidden = true;
+      const bookBtn = form.querySelector('button[type="submit"]');
+      if (bookBtn.disabled) return;
+      bookBtn.disabled = true;
+      bookBtn.textContent = "Sending request…";
       try {
         const booking = await DB.add("bookings", {
           name: fv(form, "name").value.trim(),
@@ -1413,8 +1635,11 @@
         box.hidden = false;
         box.scrollIntoView({ behavior: "smooth", block: "center" });
       } catch (ex) {
-        err.textContent = "Booking could not be saved. Please call +91 85720 10111.";
+        err.textContent = (ex && ex.message) || "Booking could not be saved. Please call +91 85720 10111.";
         err.hidden = false;
+      } finally {
+        bookBtn.disabled = false;
+        bookBtn.textContent = "Request Booking";
       }
     });
 
@@ -1433,16 +1658,35 @@
         err.hidden = false;
       }
     });
-    $("#adminLogout").addEventListener("click", async () => {
+    const doAdminLogout = async (idle) => {
       if (FIREBASE_MODE) { try { await fbAuth.signOut(); } catch (e) { /* ignore */ } }
       sessionStorage.removeItem("ug_admin");
       adminAuthed = false;
       showAdmin();
+      if (idle) toast("Signed out after 30 minutes idle — log in again to continue");
+    };
+    $("#adminLogout").addEventListener("click", () => doAdminLogout(false));
+    // Idle auto sign-out (30 min) — basic hygiene on shared devices.
+    let idleTimer = null;
+    const armIdleTimer = () => {
+      clearTimeout(idleTimer);
+      if (!adminAuthed) return;
+      idleTimer = setTimeout(() => { if (adminAuthed) doAdminLogout(true); }, 30 * 60 * 1000);
+    };
+    ["click", "keydown", "touchstart"].forEach((ev) =>
+      document.addEventListener(ev, armIdleTimer, { passive: true }));
+    setInterval(armIdleTimer, 60000);
+    const backupBtn = $("#downloadBackupBtn");
+    if (backupBtn) backupBtn.addEventListener("click", async () => {
+      backupBtn.disabled = true;
+      try { await downloadBackup(); }
+      catch (ex) { toast("Backup failed: " + (ex.message || ex)); }
+      finally { backupBtn.disabled = false; }
     });
     $$(".admin-tabs button").forEach((btn) => {
       btn.addEventListener("click", () => {
         $$(".admin-tabs button").forEach((b) => b.classList.toggle("active", b === btn));
-        ["orders", "bookings", "feedback", "settings"].forEach((tab) => {
+        ["orders", "bookings", "feedback", "errors", "settings"].forEach((tab) => {
           $("#adminTab-" + tab).hidden = tab !== btn.dataset.adminTab;
         });
       });
@@ -1469,7 +1713,8 @@
   /* ---------------- Init ---------------- */
   async function init() {
     $("#year").textContent = new Date().getFullYear();
-    renderSignatures();
+    showFavouritesSkeleton();
+    setTimeout(renderSignatures, 350);
     renderCart();
     initBookingForm();
     bindEvents();

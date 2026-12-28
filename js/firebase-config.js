@@ -35,6 +35,9 @@
                                    allow read, update, delete: if isAdmin(); }
             match /feedback/{id} { allow create: if true;
                                    allow read, update, delete: if isAdmin(); }
+            // Site error log (Admin → Site Errors)
+            match /errors/{id}   { allow create: if true;
+                                   allow read, delete: if isAdmin(); }
             match /settings/{id} { allow read: if true;
                                    allow write: if isAdmin(); }
           }

@@ -17,6 +17,12 @@ service cloud.firestore {
       allow create: if true;
       allow read, update, delete: if isAdmin();
     }
+    // Site error log: anyone's browser may report an error,
+    // only the admin can read or dismiss them.
+    match /errors/{id} {
+      allow create: if true;
+      allow read, delete: if isAdmin();
+    }
     match /settings/{id} {
       allow read: if true;
       allow write: if isAdmin();

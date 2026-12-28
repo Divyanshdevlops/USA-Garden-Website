@@ -933,3 +933,41 @@ h1, h2, h3, .brand-name { font-family: "Playfair Display", Georgia, serif; }
   .thermal .t-table td.r { text-align: right; white-space: nowrap; padding-left: 8px; }
   .thermal .t-grand td { font-weight: 800; font-size: 14px; border-top: 1px solid #000; padding-top: 5px; }
 }
+
+/* ---------- Hardening: skeletons, honeypot, backup ---------- */
+.hp-field { position: absolute !important; left: -9999px !important; width: 1px; height: 1px; overflow: hidden; opacity: 0; }
+.menu-item-thumb, .search-suggest-item img { aspect-ratio: 1 / 1; }
+.fav-media img { aspect-ratio: 16 / 9; }
+.door-card img, .bar-strip-card img, .page-banner img, .hero-img { aspect-ratio: auto; }
+.skeleton-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 20px; display: flex;
+  flex-direction: column; gap: 12px; overflow: hidden;
+}
+.skeleton {
+  border-radius: 8px; background: var(--surface-2); position: relative; overflow: hidden;
+}
+.skeleton::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(100deg, transparent 30%,
+    color-mix(in srgb, var(--accent) 18%, transparent) 50%, transparent 70%);
+  animation: skeleton-shimmer 1.3s infinite;
+}
+@keyframes skeleton-shimmer { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+.skeleton--media { aspect-ratio: 16 / 9; margin: -20px -20px 4px; border-radius: var(--radius) var(--radius) 0 0; }
+.skeleton--title { height: 24px; width: 55%; }
+.skeleton--line { height: 14px; width: 92%; }
+.skeleton--line.short { width: 60%; }
+.skeleton--thumb { width: 68px; height: 68px; flex: none; border-radius: 12px; }
+.skeleton-row { display: flex; gap: 14px; align-items: center; }
+.skeleton-lines { flex: 1; display: flex; flex-direction: column; gap: 8px; }
+@media (prefers-reduced-motion: reduce) {
+  .skeleton::after { animation: none; }
+}
+.backup-banner {
+  background: rgba(201, 162, 75, .14); border: 1px solid rgba(201, 162, 75, .5);
+  color: var(--text); border-radius: var(--radius); padding: 13px 18px;
+  margin-bottom: 20px; font-size: 14.5px;
+}
+.backup-card { margin-top: 18px; }
+button:disabled { opacity: .55; cursor: wait; }
