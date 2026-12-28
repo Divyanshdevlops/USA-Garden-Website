@@ -75,9 +75,7 @@
     async add(coll, data) {
       const record = Object.assign({ id: uid(), createdAt: nowISO() }, data);
       if (FIREBASE_MODE) {
-        const ref = await fbDb.collection(coll).add(record);
-        record.id = ref.id;
-        await ref.update({ id: ref.id });
+        await fbDb.collection(coll).doc(record.id).set(record);
       } else {
         const rows = localStore.read(coll);
         rows.unshift(record);
