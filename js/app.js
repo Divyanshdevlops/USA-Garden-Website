@@ -1710,6 +1710,23 @@
     });
   }
 
+  /* ---------------- Keyboard awareness (mobile) ---------------- */
+  function initKeyboardAwareness() {
+    const vv = window.visualViewport;
+    function onResize() {
+      const kbOpen = vv ? (window.innerHeight - vv.height > 120) : false;
+      document.body.classList.toggle("kb-open", kbOpen);
+      document.documentElement.style.setProperty("--kb-h", kbOpen ? (window.innerHeight - vv.height) + "px" : "0px");
+    }
+    if (vv) { vv.addEventListener("resize", onResize); vv.addEventListener("scroll", onResize); }
+    document.addEventListener("focusin", (e) => {
+      const el = e.target;
+      if (el && /INPUT|TEXTAREA|SELECT/.test(el.tagName)) {
+        setTimeout(() => { try { el.scrollIntoView({ block: "center", behavior: "smooth" }); } catch (err) {} }, 300);
+      }
+    });
+  }
+
   /* ---------------- Init ---------------- */
   async function init() {
     $("#year").textContent = new Date().getFullYear();
@@ -1717,6 +1734,7 @@
     setTimeout(renderSignatures, 350);
     renderCart();
     initBookingForm();
+    initKeyboardAwareness();
     bindEvents();
     await DB.loadSettings();
     if (FIREBASE_MODE) {

@@ -971,3 +971,10 @@ h1, h2, h3, .brand-name { font-family: "Playfair Display", Georgia, serif; }
 }
 .backup-card { margin-top: 18px; }
 button:disabled { opacity: .55; cursor: wait; }
+
+/* Keyboard awareness: hide bottom nav while typing, keep inputs visible */
+body.kb-open .bottom-nav { display: none !important; }
+body.kb-open { padding-bottom: 0; }
+@media (max-width: 767px) {
+  body.kb-open .cart-drawer { max-height: calc(100dvh - var(--kb-h, 0px)); }
+}
