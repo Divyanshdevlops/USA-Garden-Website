@@ -1,2 +1,93 @@
-# USA-Garden-Website
-USA Gardens In Town Restaurant &amp; Bar, Ambala City — luxury fine-dine website with separate Restaurant &amp; Bar menus, online ordering, table booking, customer feedback, Google reviews and admin panel. HTML • CSS • JavaScript • Firebase • Netlify
+# USA Gardens In Town — Restaurant & Bar Website
+
+A luxury fine-dine website for **USA Gardens In Town Restaurant & Bar, Ambala City** — royal maroon & gold design, separate Restaurant and Bar menus with the real printed-menu dishes and prices, online ordering, table booking, after-order feedback, Google Reviews and a full admin panel.
+
+> **Live demo:** _add Netlify URL here after deployment_
+> **Screenshots:** _add screenshots here (home, restaurant menu, bar menu, admin panel)_
+
+## Features
+
+- 🏠 **Home** — hero, Restaurant/Bar entry cards, signature dishes, offers, Google Reviews (4.3 ★, 1,160+ reviews)
+- 🍽️ **Separate Restaurant & Bar menus** — exact dishes/prices from all 9 printed menu files (restaurant menu, drinks menu, veg/non-veg buffet, combos, Khamba Deals, special deals)
+- 🧭 **Sticky category chips** on both menus — tap to jump to a category, active category highlights while scrolling
+- 🟢 **"Only Veg" slider** on top — hides every non-veg item site-wide (including chicken variants)
+- 🔍 **Menu search** on both menus
+- 🛒 **Cart + online ordering** — checkout with name/phone, takeaway or dine-in, pay at restaurant/UPI, optional Razorpay online payment
+- ⭐ **After-order feedback** — star rating + comment on every order, with a Google Review prompt
+- 📅 **Table booking** — date/time/guests/seating with instant confirmation screen
+- 🛠️ **Admin panel** — orders (status + mark paid + WhatsApp customer), bookings (confirm/cancel + WhatsApp guest), feedback, settings (admin email, Razorpay Key ID)
+- 📱 Fully responsive, mobile-first; WhatsApp float button; Instagram/Facebook links
+
+## Tech Stack
+
+| Layer | Technology |
+|---|---|
+| Frontend | HTML5, CSS3, vanilla JavaScript (no build step) |
+| Database | Firebase Firestore (free Spark plan) |
+| Admin login | Firebase Authentication (Email/Password) |
+| Hosting | Netlify (free plan, auto-deploy from GitHub) |
+| Payments | Razorpay Checkout (optional, key-based) |
+| Demo mode | localStorage — every feature works before Firebase is connected |
+
+## Project Structure
+
+```
+├── index.html              # Single-page app: Home / Restaurant / Bar / Booking / Admin
+├── css/
+│   └── styles.css          # Royal maroon & gold theme, responsive
+├── js/
+│   ├── menu-data.js        # Full menu data (exact dishes & prices)
+│   ├── firebase-config.js  # Firebase config placeholder + setup guide
+│   └── app.js              # Routing, menus, cart, checkout, booking, admin
+├── netlify.toml            # Netlify config (publish dir, headers, SPA fallback)
+└── README.md
+```
+
+## Demo Mode vs Firebase Mode
+
+The site works **out of the box in demo mode**: orders, bookings and feedback save to the browser's localStorage, and the admin panel logs in with the admin email + demo password (`admin123`, changeable in Admin → Settings).
+
+Paste a real Firebase config into `js/firebase-config.js` and the same site switches to **Firebase mode** automatically — data saves to Firestore in real time and the admin panel uses Firebase Authentication. No other code changes needed.
+
+## Setup & Deployment
+
+### 1. Deploy on Netlify (free)
+
+1. Push this repo to GitHub.
+2. [app.netlify.com](https://app.netlify.com) → **Add new site → Import an existing project** → choose this repository.
+3. Build settings are read from `netlify.toml` (no build command, publish directory = root). Click **Deploy**.
+4. Your site is live at `https://<site-name>.netlify.app` — rename it under **Site settings → Change site name** (e.g. `usagardens`). No watermark, free forever on the starter plan.
+5. Every `git push` to `main` auto-deploys.
+
+### 2. Connect Firebase (free)
+
+Full step-by-step instructions (including copy-paste Firestore security rules) are in the comments at the top of [`js/firebase-config.js`](js/firebase-config.js). Summary:
+
+1. Create a project at [console.firebase.google.com](https://console.firebase.google.com).
+2. Register a **Web app** and copy its `firebaseConfig` values into `js/firebase-config.js`.
+3. Enable **Firestore Database** and **Authentication → Email/Password**.
+4. Create the admin user in Authentication (admin email + strong password).
+5. Paste the security rules from `firebase-config.js` into **Firestore → Rules** and publish. Customers can create orders/bookings/feedback; only the admin can read or change them.
+6. Push to GitHub — Netlify redeploys and the site is live on Firebase.
+
+### 3. Enable online payment with Razorpay (optional)
+
+1. Create a [Razorpay](https://razorpay.com) account (needs PAN/bank KYC) and copy the **Key ID** from Dashboard → Settings → API Keys.
+2. On the website: **Admin → Settings → Razorpay Key ID** → paste → Save. "Pay Online" appears at checkout immediately.
+3. ⚠️ Never put the Razorpay **Key Secret** in frontend code. For production-grade payment verification, add a Netlify Function that verifies the Razorpay signature server-side.
+
+### 4. Handover to the customer
+
+- Change the admin email in **Admin → Settings**, create the matching Firebase Auth user, and update the email in the Firestore rules.
+- Optionally connect a custom domain in Netlify (**Domain management**) — HTTPS is automatic and free.
+
+## Business Details
+
+- **Address:** 1140 Manauli House (Sector 1), Model Town Road, opposite Old Session Court, Ambala, Haryana 134003
+- **Phone / WhatsApp:** +91 85720 10111
+- **Hours:** Daily, 11:00 AM – 11:00 PM
+- **Instagram:** [@usa_gardens](https://www.instagram.com/usa_gardens) · **Facebook:** [facebook.com/gardensusa](https://www.facebook.com/gardensusa)
+
+## Author
+
+Built by **Divyansh** ([@Divyanshdevlops](https://github.com/Divyanshdevlops)) — client project: requirements collection, menu digitisation from printed menus, design, development and deployment.
