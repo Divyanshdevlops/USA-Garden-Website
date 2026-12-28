@@ -4,11 +4,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>USA Gardens In Town Restaurant &amp; Bar — Ambala City</title>
-<meta name="description" content="USA Gardens In Town Restaurant & Bar, Model Town Road, Ambala City. Luxury fine dining, royal Indian & Chinese cuisine, full bar, buffet and combos. Order online, book a table. Open daily 11 AM – 11 PM.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='46' fill='%234a0e12'/%3E%3Ctext x='50' y='66' font-size='52' text-anchor='middle' fill='%23c9a227' font-family='Georgia,serif'%3EU%3C/text%3E%3C/svg%3E">
+<meta name="description" content="USA Gardens In Town Restaurant & Bar, Model Town Road, Ambala City. Royal Indian, Chinese & tandoori cuisine, a full bar with khamba deals, buffet and family combos. Order online, book a table. Open daily 11 AM – 11 PM.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='46' fill='%234a0e14'/%3E%3Ctext x='50' y='66' font-size='52' text-anchor='middle' fill='%23c9a24b' font-family='Georgia,serif'%3EU%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600;0,700;0,800;1,500&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600;0,700;0,800;1,500;1,600&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
@@ -17,11 +17,8 @@
 <header class="site-header" id="siteHeader">
   <div class="header-inner">
     <a class="brand" href="#home" aria-label="USA Gardens In Town — home">
-      <span class="brand-mark">U</span>
-      <span class="brand-text">
-        <strong>USA Gardens</strong>
-        <small>In Town · Restaurant &amp; Bar</small>
-      </span>
+      <span class="brand-name">USA Gardens</span>
+      <span class="brand-sub">In Town · Ambala</span>
     </a>
 
     <nav class="main-nav" id="mainNav" aria-label="Main navigation">
@@ -29,123 +26,206 @@
       <a href="#restaurant" data-nav="restaurant">Restaurant</a>
       <a href="#bar" data-nav="bar">Bar</a>
       <a href="#booking" data-nav="booking">Book a Table</a>
-      <a href="#reviews" data-nav="reviews">Reviews</a>
-      <a href="#contact" data-nav="contact">Contact</a>
     </nav>
 
     <div class="header-actions">
-      <label class="veg-toggle" title="Show only vegetarian items">
-        <span class="veg-toggle-label"><span class="veg-dot veg-dot--veg"></span>Only Veg</span>
+      <label class="veg-toggle" title="Show only vegetarian dishes">
+        <span class="veg-mark veg-mark--veg" aria-hidden="true"><span></span></span>
+        <span class="veg-toggle-label">Only Veg</span>
         <span class="switch">
           <input type="checkbox" id="vegToggle" aria-label="Only Veg toggle">
           <span class="switch-track"><span class="switch-thumb"></span></span>
         </span>
       </label>
+      <a class="phone-btn" href="tel:+918572010111" aria-label="Call USA Gardens In Town">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 2 .7 2.9a2 2 0 0 1-.5 2.1L8.1 10a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.9.5 2.9.7a2 2 0 0 1 1.6 2z"/></svg>
+      </a>
       <button class="cart-btn" id="cartBtn" aria-label="Open cart">
-        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 7h15l-1.5 9h-12z"/><path d="M6 7L5 3H2"/><circle cx="9" cy="20" r="1.6"/><circle cx="18" cy="20" r="1.6"/></svg>
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 7h15l-1.5 9h-12z"/><path d="M6 7L5 3H2"/><circle cx="9" cy="20" r="1.6"/><circle cx="18" cy="20" r="1.6"/></svg>
+        <span class="cart-btn-label">Cart</span>
         <span class="cart-count" id="cartCount" hidden>0</span>
-      </button>
-      <button class="menu-btn" id="menuBtn" aria-label="Open menu" aria-expanded="false">
-        <span></span><span></span><span></span>
       </button>
     </div>
   </div>
-  <div class="veg-banner" id="vegBanner" hidden>Only Veg is ON — showing vegetarian items only</div>
+  <div class="veg-banner" id="vegBanner" hidden>Only Veg is on — showing vegetarian dishes across the site</div>
 </header>
 
 <main>
   <!-- ======= HOME ======= -->
   <section class="view" id="view-home">
     <div class="hero">
-      <div class="hero-bg" role="img" aria-label="Elegant fine-dine restaurant interior"></div>
+      <img class="hero-img" src="assets/dining-hall.jpg" alt="Dining hall at USA Gardens In Town — blue velvet booths and maroon chairs">
       <div class="hero-overlay"></div>
       <div class="hero-content">
-        <p class="hero-eyebrow">Ambala City · Est. for fine taste</p>
+        <p class="kicker kicker--hero">Restaurant · Bar · Party Halls</p>
         <h1>USA Gardens <em>In Town</em></h1>
-        <p class="hero-sub">Restaurant &amp; Bar — royal Indian, Chinese &amp; tandoori cuisine,
-          a full bar with khamba deals, buffet and family combos, in the heart of Model Town.</p>
+        <p class="hero-sub">Ambala&rsquo;s royal table — tandoor and curries from the kitchen, single malts and
+          khamba deals from the bar, under one roof on Model Town Road.</p>
         <div class="hero-meta">
-          <span class="hero-rating">★ 4.3 <small>· 1,160+ Google reviews</small></span>
-          <span class="hero-dot">•</span>
-          <span>Open Daily 11 AM – 11 PM</span>
+          <span class="stars stars--gold" aria-hidden="true">★★★★<span class="star-outline">★</span></span>
+          <strong>4.3</strong>
+          <span>· 1,160+ Google reviews</span>
+          <span class="hero-meta-sep" aria-hidden="true"></span>
+          <span class="hero-hours">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+            Open Daily · 11:00 AM – 11:00 PM
+          </span>
         </div>
         <div class="hero-cta">
-          <a class="btn btn-gold" href="#restaurant">Explore Restaurant Menu</a>
-          <a class="btn btn-outline" href="#bar">Visit the Bar</a>
-          <a class="btn btn-outline" href="#booking">Book a Table</a>
+          <a class="btn btn-gold" href="#restaurant">Order Food</a>
+          <a class="btn btn-outline-gold" href="#booking">Book a Table</a>
+          <a class="btn btn-outline-white" href="#bar">Explore the Bar</a>
         </div>
       </div>
     </div>
 
+    <!-- Two door cards -->
     <section class="section">
       <div class="container">
-        <p class="section-eyebrow">Two experiences, one address</p>
-        <h2 class="section-title">Dine Royal. Drink Easy.</h2>
-        <div class="duo-grid">
-          <a class="duo-card" href="#restaurant">
-            <img src="https://images.unsplash.com/photo-1585937421612-70a008356fbe?auto=format&fit=crop&w=1200&q=80" alt="Rich Indian curry served fine-dine style" loading="lazy">
-            <div class="duo-card-body">
-              <h3>The Restaurant</h3>
-              <p>Butter chicken to biryani, tandoori platters to buffet — the full kitchen menu with online ordering.</p>
-              <span class="duo-link">See restaurant menu →</span>
+        <div class="door-grid">
+          <a class="door-card" href="#restaurant">
+            <img src="assets/booth-seating.jpg" alt="Maroon booth seating in the restaurant" loading="lazy">
+            <div class="door-card-body">
+              <h2>The Restaurant</h2>
+              <p>Starters, main course, biryani, combos &amp; buffets</p>
             </div>
           </a>
-          <a class="duo-card" href="#bar">
-            <img src="https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?auto=format&fit=crop&w=1200&q=80" alt="Cocktails at a stylish bar counter" loading="lazy">
-            <div class="duo-card-body">
-              <h3>The Bar</h3>
-              <p>Single malts, cocktails, draught beer and famous Khamba Deals — bigger pours, better prices.</p>
-              <span class="duo-link">See bar menu →</span>
+          <a class="door-card" href="#bar">
+            <img src="assets/bar-shelves.jpg" alt="Backlit bottle shelves at the bar" loading="lazy">
+            <div class="door-card-body">
+              <h2>The Bar &amp; Lounge</h2>
+              <p>Khamba deals, LIITs, wines, draught happy hours</p>
             </div>
           </a>
         </div>
       </div>
     </section>
 
-    <section class="section section--dark">
+    <!-- House favourites -->
+    <section class="section section--tight-top">
       <div class="container">
-        <p class="section-eyebrow">House favourites</p>
-        <h2 class="section-title">Signature Plates</h2>
-        <div class="signature-grid" id="signatureGrid"></div>
+        <p class="kicker kicker--center">From the menu</p>
+        <h2 class="section-title">House Favourites &amp; Deals</h2>
+        <div class="gold-rule" aria-hidden="true"><span></span></div>
+        <div class="fav-grid" id="signatureGrid"></div>
+        <p class="footnote">Prices in ₹. Taxes extra as applicable.</p>
       </div>
     </section>
 
-    <section class="section">
-      <div class="container offer-grid">
-        <div class="offer-card">
-          <h3>Buffet, Your Way</h3>
-          <p>Veg &amp; non-veg buffet with choose-your-own appetizers, paneer and dal of your choice, desserts and ice cream.</p>
-          <a class="btn btn-gold btn-sm" href="#restaurant" data-goto-cat="restaurant:buffet">See Buffet</a>
+    <!-- Buffets & party halls -->
+    <section class="damask-band">
+      <div class="container">
+        <p class="kicker kicker--center kicker--on-dark">Celebrations</p>
+        <h2 class="section-title section-title--on-dark">Buffets &amp; Party Halls</h2>
+        <div class="gold-rule" aria-hidden="true"><span></span></div>
+        <div class="buffet-grid">
+          <article class="buffet-card">
+            <h3>Veg Buffet</h3>
+            <ul class="diamond-list">
+              <li>Soft beverages — choose any two</li>
+              <li>Appetizers — choose any three + one premium</li>
+              <li>Soup of your choice</li>
+              <li>Paneer &amp; dal of your choice, seasonal veg</li>
+              <li>Rice, assorted breads, salad, raita &amp; papad</li>
+              <li>Gulab Jamun, ice cream &amp; sweet of the day</li>
+            </ul>
+            <a class="btn btn-gold btn-sm" href="#booking">Enquire &amp; Book</a>
+          </article>
+          <article class="buffet-card">
+            <h3>Non-Veg Buffet</h3>
+            <ul class="diamond-list">
+              <li>Soft beverages — choose any two</li>
+              <li>Tandoori &amp; Chinese appetizers — choose any three + one premium</li>
+              <li>Soup of your choice</li>
+              <li>Chicken main, paneer &amp; dal of your choice</li>
+              <li>Rice / biryani, assorted breads, salad, raita &amp; papad</li>
+              <li>Gulab Jamun, ice cream &amp; sweet of the day</li>
+            </ul>
+            <a class="btn btn-gold btn-sm" href="#booking">Enquire &amp; Book</a>
+          </article>
         </div>
-        <div class="offer-card">
-          <h3>Khamba Deals</h3>
-          <p>Bigger pours, better prices — Singleton, JW Double Black, Absolut and more at khamba rates.</p>
-          <a class="btn btn-gold btn-sm" href="#bar" data-goto-cat="bar:khamba">See Khamba Deals</a>
-        </div>
-        <div class="offer-card">
-          <h3>LIIT + Snacks @ ₹599</h3>
-          <p>Grub-Shub deal: a 500 ml L.I.I.T. with spring rolls, fries, onion rings or crackling corn.</p>
-          <a class="btn btn-gold btn-sm" href="#bar" data-goto-cat="bar:special-deals">Grab the Deal</a>
-        </div>
+        <p class="footnote footnote--on-dark">Per-person buffet pricing on enquiry — call <a href="tel:+918572010111">+91 85720 10111</a>. Taxes extra, T&amp;C apply.</p>
       </div>
     </section>
 
-    <section class="section section--dark" id="reviews">
-      <div class="container reviews-wrap">
-        <p class="section-eyebrow">Guest love</p>
-        <h2 class="section-title">Rated 4.3 ★ on Google</h2>
-        <div class="reviews-summary">
-          <div class="reviews-score">
-            <span class="reviews-big">4.3</span>
-            <span class="stars" aria-label="4.3 out of 5 stars">★★★★☆</span>
-            <span class="reviews-count">1,160+ reviews</span>
-          </div>
-          <p class="reviews-text">Guests love the food, the ambience and the service at USA Gardens In Town.
-            Read what Ambala is saying — and if you have dined with us, your review means the world.</p>
+    <!-- Google reviews -->
+    <section class="section" id="reviews">
+      <div class="container">
+        <p class="kicker kicker--center">Google Reviews</p>
+        <h2 class="section-title">Loved by Ambala</h2>
+        <div class="gold-rule" aria-hidden="true"><span></span></div>
+        <div class="reviews-score">
+          <span class="reviews-big">4.3</span>
+          <span class="stars stars--gold" aria-label="4.3 out of 5 stars">★★★★<span class="star-outline">★</span></span>
+          <span class="reviews-count">Based on 1,160+ Google reviews</span>
+        </div>
+        <div class="review-grid">
+          <article class="review-card">
+            <span class="stars stars--gold" aria-label="5 out of 5 stars">★★★★★</span>
+            <p>&ldquo;Best family restaurant in Ambala City. Butter chicken and dal makhani were outstanding, and the staff treats you like family.&rdquo;</p>
+            <footer>Sanjay G. · via Google</footer>
+          </article>
+          <article class="review-card">
+            <span class="stars stars--gold" aria-label="5 out of 5 stars">★★★★★</span>
+            <p>&ldquo;Beautiful ambience, royal interiors and the buffet spread is worth every rupee. Our go-to place for every celebration.&rdquo;</p>
+            <footer>Manna D. · via Google</footer>
+          </article>
+          <article class="review-card">
+            <span class="stars stars--gold" aria-label="5 out of 5 stars">★★★★★</span>
+            <p>&ldquo;Great bar, honest khamba prices and quick service. Paneer tikka with a LIIT — perfect evening in Model Town.&rdquo;</p>
+            <footer>ACE J. · via Google</footer>
+          </article>
         </div>
         <div class="reviews-cta">
-          <a class="btn btn-gold" href="https://www.google.com/maps/search/?api=1&query=USA+Gardens+In+Town+Restaurant+%26+Bar+Model+Town+Road+Ambala" target="_blank" rel="noopener">Read Google Reviews</a>
-          <a class="btn btn-outline" href="https://www.google.com/maps/search/?api=1&query=USA+Gardens+In+Town+Restaurant+%26+Bar+Model+Town+Road+Ambala" target="_blank" rel="noopener">Write a Review</a>
+          <a class="btn btn-outline-gold btn-outline-gold--adaptive" href="https://www.google.com/maps/search/?api=1&query=USA+Gardens+In+Town+Restaurant+%26+Bar+Model+Town+Road+Ambala" target="_blank" rel="noopener">Read &amp; write reviews on Google</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Gallery -->
+    <section class="section section--tight-top">
+      <div class="container">
+        <p class="kicker kicker--center">The Space</p>
+        <h2 class="section-title">Inside USA Gardens</h2>
+        <div class="gold-rule" aria-hidden="true"><span></span></div>
+        <div class="gallery-grid">
+          <figure><img src="assets/dining-hall.jpg" alt="The dining hall with blue velvet booths" loading="lazy"></figure>
+          <figure><img src="assets/bar-shelves.jpg" alt="Backlit shelves at the bar" loading="lazy"></figure>
+          <figure><img src="assets/booth-seating.jpg" alt="Maroon booth seating" loading="lazy"></figure>
+          <figure><img src="assets/bar-counter.jpg" alt="Bar counter and booths" loading="lazy"></figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- Visit us -->
+    <section class="visit-band" id="contact">
+      <div class="container">
+        <p class="kicker kicker--center">Visit Us</p>
+        <h2 class="section-title">Find Your Table</h2>
+        <div class="gold-rule" aria-hidden="true"><span></span></div>
+        <div class="visit-grid">
+          <article class="visit-card">
+            <h3>Address</h3>
+            <p>1140 Manauli House (Sector 1),<br>Model Town Road, opposite Old Session Court,<br>Ambala, Haryana 134003</p>
+            <a class="visit-link" href="https://www.google.com/maps/search/?api=1&query=USA+Gardens+In+Town+Restaurant+%26+Bar+Model+Town+Road+Ambala" target="_blank" rel="noopener">Get Directions →</a>
+          </article>
+          <article class="visit-card">
+            <h3>Hours</h3>
+            <p>Open Daily<br>11:00 AM – 11:00 PM</p>
+            <p class="visit-note">Kitchen &amp; bar, seven days a week.</p>
+          </article>
+          <article class="visit-card">
+            <h3>Call &amp; WhatsApp</h3>
+            <p><a href="tel:+918572010111">+91 85720 10111</a></p>
+            <div class="visit-actions">
+              <a class="btn btn-gold btn-sm" href="tel:+918572010111">Call Now</a>
+              <a class="btn btn-outline-gold btn-outline-gold--adaptive btn-sm" href="https://wa.me/918572010111?text=Hello%20USA%20Gardens%20In%20Town!" target="_blank" rel="noopener">WhatsApp</a>
+            </div>
+          </article>
+        </div>
+        <div class="social-pills">
+          <a class="social-pill" href="https://www.instagram.com/usa_gardens" target="_blank" rel="noopener">Instagram · @usa_gardens</a>
+          <a class="social-pill" href="https://www.facebook.com/gardensusa" target="_blank" rel="noopener">Facebook · gardensusa</a>
         </div>
       </div>
     </section>
@@ -153,50 +233,61 @@
 
   <!-- ======= RESTAURANT MENU ======= -->
   <section class="view" id="view-restaurant" hidden>
-    <div class="page-hero page-hero--restaurant">
-      <div class="container">
-        <p class="section-eyebrow">The Kitchen</p>
-        <h2>Restaurant Menu</h2>
-        <p>Soups to desserts — order online for pickup or at your table. Taxes extra as applicable.</p>
+    <div class="page-banner">
+      <img src="assets/dining-room.jpg" alt="Dining room at USA Gardens In Town">
+      <div class="page-banner-overlay"></div>
+      <div class="page-banner-content">
+        <h2>The Restaurant</h2>
+        <p>Tandoor, curries, Chinese, biryani &amp; breads — the full kitchen menu</p>
       </div>
     </div>
     <div class="menu-toolbar">
       <div class="container">
-        <input type="search" class="menu-search" id="restaurantSearch" placeholder="Search dishes… e.g. Paneer Tikka" aria-label="Search restaurant menu">
+        <div class="search-pill">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input type="search" id="restaurantSearch" placeholder="Search dishes… e.g. Paneer Tikka" aria-label="Search restaurant menu">
+        </div>
       </div>
       <nav class="category-bar" id="restaurantCats" aria-label="Restaurant categories"></nav>
     </div>
     <div class="container menu-body" id="restaurantMenu"></div>
+    <p class="footnote container">Prices in ₹. Taxes extra as applicable.</p>
   </section>
 
   <!-- ======= BAR MENU ======= -->
   <section class="view" id="view-bar" hidden>
-    <div class="page-hero page-hero--bar">
-      <div class="container">
-        <p class="section-eyebrow">The Bar</p>
-        <h2>Bar Menu</h2>
-        <p>Single malts to LIITs — plus Khamba Deals &amp; festival offers. Please drink responsibly. 21+ only.</p>
+    <div class="page-banner">
+      <img src="assets/bar-shelves.jpg" alt="Backlit bottle shelves at the bar">
+      <div class="page-banner-overlay"></div>
+      <div class="page-banner-content">
+        <h2>The Bar &amp; Lounge</h2>
+        <p>Single malts, khamba deals, cocktails, wines &amp; draught beer</p>
       </div>
     </div>
     <div class="menu-toolbar">
       <div class="container">
-        <input type="search" class="menu-search" id="barSearch" placeholder="Search drinks… e.g. Singleton" aria-label="Search bar menu">
+        <div class="search-pill">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input type="search" id="barSearch" placeholder="Search drinks… e.g. Singleton" aria-label="Search bar menu">
+        </div>
       </div>
       <nav class="category-bar" id="barCats" aria-label="Bar categories"></nav>
     </div>
     <div class="container menu-body" id="barMenu"></div>
+    <p class="footnote container">Prices in ₹. Taxes extra as applicable. Please drink responsibly. 21+ only.</p>
   </section>
 
   <!-- ======= BOOKING ======= -->
   <section class="view" id="view-booking" hidden>
-    <div class="page-hero page-hero--booking">
-      <div class="container">
-        <p class="section-eyebrow">Reservations</p>
+    <div class="page-banner">
+      <img src="assets/bar-counter.jpg" alt="Bar counter and booths at USA Gardens In Town">
+      <div class="page-banner-overlay"></div>
+      <div class="page-banner-content">
         <h2>Book a Table</h2>
-        <p>Daily 11 AM – 11 PM · For large groups call <a href="tel:+918572010111">+91 85720 10111</a></p>
+        <p>Daily 11 AM – 11 PM · For large groups call +91 85720 10111</p>
       </div>
     </div>
-    <div class="container narrow">
+    <div class="container narrow section">
       <form class="card-form" id="bookingForm" novalidate>
         <div class="form-grid">
           <label>Your name *
@@ -211,40 +302,99 @@
           <label>Time *
             <select name="time" required id="bookingTime"></select>
           </label>
-          <label>Guests *
-            <select name="guests" required>
-              <option value="">Select</option>
-              <option>1</option><option>2</option><option>3</option><option>4</option>
-              <option>5</option><option>6</option><option>7</option><option>8</option>
-              <option>9</option><option>10+</option>
-            </select>
-          </label>
-          <label>Seating preference
+          <div class="field">
+            <span class="field-label">Guests *</span>
+            <div class="guest-stepper">
+              <button type="button" id="guestsMinus" aria-label="Fewer guests">−</button>
+              <strong id="guestsValue">2</strong>
+              <button type="button" id="guestsPlus" aria-label="More guests">+</button>
+            </div>
+            <input type="hidden" name="guests" id="guestsInput" value="2">
+          </div>
+          <label>Occasion
             <select name="seating">
-              <option value="">No preference</option>
-              <option>Restaurant — Family</option>
-              <option>Bar</option>
-              <option>Window side</option>
-              <option>Private / Group</option>
+              <option value="">Just dining</option>
+              <option>Birthday</option>
+              <option>Anniversary</option>
+              <option>Family dinner</option>
+              <option>Business meal</option>
+              <option>Party / Group</option>
             </select>
           </label>
         </div>
         <label>Special request
-          <textarea name="notes" rows="3" placeholder="Birthday, anniversary, wheelchair access…"></textarea>
+          <textarea name="notes" rows="3" placeholder="Window seat, cake, wheelchair access…"></textarea>
         </label>
         <p class="form-error" id="bookingError" hidden></p>
-        <button type="submit" class="btn btn-gold btn-block">Confirm Booking Request</button>
+        <button type="submit" class="btn btn-gold btn-block">Request Booking</button>
         <p class="form-note">We will confirm on WhatsApp shortly. No advance payment needed.</p>
       </form>
       <div class="success-card" id="bookingSuccess" hidden></div>
+
+      <form class="card-form feedback-card" id="feedbackForm2" novalidate>
+        <h3>Share Your Feedback</h3>
+        <p class="form-note">Dined with us recently? Tell us how it was.</p>
+        <div class="star-picker" id="starPicker2" role="radiogroup" aria-label="Star rating">
+          <button type="button" data-star="1" aria-label="1 star">★</button>
+          <button type="button" data-star="2" aria-label="2 stars">★</button>
+          <button type="button" data-star="3" aria-label="3 stars">★</button>
+          <button type="button" data-star="4" aria-label="4 stars">★</button>
+          <button type="button" data-star="5" aria-label="5 stars">★</button>
+        </div>
+        <label>Your name
+          <input type="text" name="name" autocomplete="name" placeholder="Your name">
+        </label>
+        <label>Your feedback
+          <textarea name="comment" rows="3" placeholder="Tell us what you loved…"></textarea>
+        </label>
+        <button type="submit" class="btn btn-gold btn-block">Submit Feedback</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- ======= CHECKOUT ======= -->
+  <section class="view" id="view-checkout" hidden>
+    <div class="container narrow section">
+      <p class="kicker kicker--center">Almost there</p>
+      <h2 class="section-title">Checkout</h2>
+      <div class="gold-rule" aria-hidden="true"><span></span></div>
+      <div class="card-form">
+        <div id="checkoutSummary"></div>
+        <form id="checkoutForm" novalidate>
+          <label>Your name *
+            <input type="text" name="name" required autocomplete="name" placeholder="e.g. Rahul Sharma">
+          </label>
+          <label>Phone / WhatsApp *
+            <input type="tel" name="phone" required autocomplete="tel" placeholder="10-digit mobile number" maxlength="13">
+          </label>
+          <label>Order type
+            <select name="orderType">
+              <option value="Takeaway / Pickup">Takeaway / Pickup from restaurant</option>
+              <option value="Dine-in">Dine-in (at my table)</option>
+            </select>
+          </label>
+          <label>Note for kitchen
+            <textarea name="notes" rows="2" placeholder="Less spicy, no onion…"></textarea>
+          </label>
+          <fieldset class="pay-options">
+            <legend>Payment</legend>
+            <label class="pay-option"><input type="radio" name="payment" value="Pay at Restaurant / UPI" checked> Pay at Restaurant / UPI</label>
+            <label class="pay-option" id="payOnlineOption" hidden><input type="radio" name="payment" value="Online (Razorpay)"> Pay Online — Card / UPI / NetBanking (Razorpay)</label>
+          </fieldset>
+          <p class="form-error" id="checkoutError" hidden></p>
+          <button type="submit" class="btn btn-gold btn-block" id="placeOrderBtn">Place Order</button>
+          <p class="form-note"><a href="#restaurant">← Continue browsing the menu</a></p>
+        </form>
+      </div>
     </div>
   </section>
 
   <!-- ======= ADMIN ======= -->
   <section class="view" id="view-admin" hidden>
-    <div class="container narrow" id="adminLoginWrap">
+    <div class="container narrow section" id="adminLoginWrap">
       <form class="card-form admin-login" id="adminLoginForm" novalidate>
-        <h2>Admin Panel</h2>
+        <h2 class="section-title">Admin Panel</h2>
+        <div class="gold-rule" aria-hidden="true"><span></span></div>
         <p class="form-note" id="adminModeNote"></p>
         <label>Admin email
           <input type="email" name="email" required autocomplete="username" placeholder="admin email">
@@ -257,12 +407,12 @@
       </form>
     </div>
 
-    <div class="container" id="adminPanel" hidden>
+    <div class="container section" id="adminPanel" hidden>
       <div class="admin-head">
-        <h2>Admin Dashboard</h2>
-        <div>
+        <h2 class="section-title section-title--left">Admin Dashboard</h2>
+        <div class="admin-head-actions">
           <span class="admin-mode-badge" id="adminModeBadge"></span>
-          <button class="btn btn-outline btn-sm" id="adminLogout">Log Out</button>
+          <button class="btn btn-outline-gold btn-outline-gold--adaptive btn-sm" id="adminLogout">Log Out</button>
         </div>
       </div>
       <div class="admin-stats" id="adminStats"></div>
@@ -295,48 +445,82 @@
       </div>
     </div>
   </section>
-
-  <!-- ======= CONTACT / FOOTER ======= -->
-  <footer class="site-footer" id="contact">
-    <div class="container footer-grid">
-      <div>
-        <div class="brand brand--footer">
-          <span class="brand-mark">U</span>
-          <span class="brand-text"><strong>USA Gardens</strong><small>In Town · Restaurant &amp; Bar</small></span>
-        </div>
-        <p class="footer-about">Luxury fine dining and a full bar in the heart of Ambala City — royal flavours, honest prices.</p>
-        <div class="social-row">
-          <a href="https://www.instagram.com/usa_gardens" target="_blank" rel="noopener" aria-label="Instagram @usa_gardens">Instagram</a>
-          <a href="https://www.facebook.com/gardensusa" target="_blank" rel="noopener" aria-label="Facebook">Facebook</a>
-          <a href="https://wa.me/918572010111" target="_blank" rel="noopener" aria-label="WhatsApp">WhatsApp</a>
-        </div>
-      </div>
-      <div>
-        <h4>Visit Us</h4>
-        <p>1140 Manauli House (Sector 1),<br>Model Town Road, opposite Old Session Court,<br>Ambala, Haryana 134003</p>
-        <p><a href="https://www.google.com/maps/search/?api=1&query=USA+Gardens+In+Town+Restaurant+%26+Bar+Model+Town+Road+Ambala" target="_blank" rel="noopener">Get Directions →</a></p>
-      </div>
-      <div>
-        <h4>Contact &amp; Hours</h4>
-        <p>Phone / WhatsApp<br><a href="tel:+918572010111">+91 85720 10111</a></p>
-        <p>Open Daily<br>11:00 AM – 11:00 PM</p>
-      </div>
-      <div>
-        <h4>Explore</h4>
-        <p class="footer-links">
-          <a href="#restaurant">Restaurant Menu</a>
-          <a href="#bar">Bar Menu</a>
-          <a href="#booking">Book a Table</a>
-          <a href="#reviews">Google Reviews</a>
-          <a href="#admin">Admin Login</a>
-        </p>
-      </div>
-    </div>
-    <div class="footer-bottom">
-      <p>© <span id="year"></span> USA Gardens In Town Restaurant &amp; Bar, Ambala City. Taxes extra as applicable. Please drink responsibly.</p>
-    </div>
-  </footer>
 </main>
+
+<!-- ======= Footer ======= -->
+<footer class="site-footer">
+  <div class="container footer-grid">
+    <div>
+      <a class="brand brand--footer" href="#home">
+        <span class="brand-name">USA Gardens</span>
+        <span class="brand-sub">In Town · Ambala</span>
+      </a>
+      <p class="footer-address">1140 Manauli House (Sector 1), Model Town Road,<br>
+        opposite Old Session Court, Ambala, Haryana 134003</p>
+    </div>
+    <div>
+      <h4>Explore</h4>
+      <p class="footer-links">
+        <a href="#home">Home</a>
+        <a href="#restaurant">Restaurant Menu</a>
+        <a href="#bar">Bar Menu</a>
+        <a href="#booking">Book a Table</a>
+        <a href="#reviews">Google Reviews</a>
+        <a href="#admin">Admin Login</a>
+      </p>
+    </div>
+    <div>
+      <h4>Contact</h4>
+      <p class="footer-contact">Open Daily · 11:00 AM – 11:00 PM<br>
+        <a href="tel:+918572010111">+91 85720 10111</a></p>
+      <div class="footer-icons">
+        <a href="https://www.instagram.com/usa_gardens" target="_blank" rel="noopener" aria-label="Instagram @usa_gardens">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="2.5" y="2.5" width="19" height="19" rx="5.5"/><circle cx="12" cy="12" r="4.2"/><circle cx="17.4" cy="6.6" r="1.1" fill="currentColor" stroke="none"/></svg>
+        </a>
+        <a href="https://www.facebook.com/gardensusa" target="_blank" rel="noopener" aria-label="Facebook gardensusa">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M13.5 21v-7h2.4l.4-3h-2.8V9.1c0-.9.3-1.5 1.6-1.5h1.3V4.9c-.3 0-1.1-.1-2-.1-2 0-3.4 1.2-3.4 3.5V11H8.5v3H11v7h2.5z"/></svg>
+        </a>
+        <a href="https://wa.me/918572010111" target="_blank" rel="noopener" aria-label="WhatsApp">
+          <svg viewBox="0 0 32 32" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M16 3C9.4 3 4 8.3 4 14.9c0 2.4.7 4.7 2 6.7L4 29l7.6-2c1.3.7 2.8 1.1 4.4 1.1 6.6 0 12-5.3 12-11.9S22.6 3 16 3zm0 21.8c-1.5 0-2.9-.4-4.2-1.1l-.3-.2-3.1.8.8-3-.2-.3a9.7 9.7 0 0 1-1.5-5.1C7.5 10.6 11.3 6.8 16 6.8s8.5 3.8 8.5 8.5-3.8 9.5-8.5 9.5zm4.7-7.1c-.3-.1-1.5-.8-1.8-.8-.2-.1-.4-.1-.6.1-.2.3-.7.8-.8 1-.2.2-.3.2-.6.1a7.8 7.8 0 0 1-3.8-3.3c-.3-.5.3-.5.8-1.6.1-.2 0-.4 0-.5l-.8-1.9c-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.5.1-.7.3-.9.9-1.1 2.2-.2 3.9a13.6 13.6 0 0 0 5.3 4.7c2 .9 2.4.8 3.2.7.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.1-1.2 0-.1-.2-.2-.5-.3z"/></svg>
+        </a>
+        <a href="https://www.google.com/maps/search/?api=1&query=USA+Gardens+In+Town+Restaurant+%26+Bar+Model+Town+Road+Ambala" target="_blank" rel="noopener" aria-label="Find us on Google Maps">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-5.6-7-11a7 7 0 0 1 14 0c0 5.4-7 11-7 11z"/><circle cx="12" cy="10" r="2.8"/></svg>
+        </a>
+      </div>
+    </div>
+  </div>
+  <div class="container">
+    <div class="gold-rule" aria-hidden="true"><span></span></div>
+    <p class="footer-bottom">© <span id="year"></span> USA Gardens In Town, Ambala City · Please drink responsibly</p>
+  </div>
+</footer>
+
+<!-- ======= Mobile bottom nav ======= -->
+<nav class="bottom-nav" aria-label="Mobile navigation">
+  <a href="#home" data-nav="home">
+    <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10.5 9-7.5 9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg>
+    <span>Home</span>
+  </a>
+  <a href="#restaurant" data-nav="restaurant">
+    <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M7 2v20M7 2c-1.7 0-3 2.2-3 5s1.3 5 3 5 3-2.2 3-5-1.3-5-3-5zM17 2v20M17 2c1.8 2 2.5 4.5 2.5 7H17"/></svg>
+    <span>Restaurant</span>
+  </a>
+  <a href="#bar" data-nav="bar">
+    <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h14l-7 8z"/><path d="M12 11v9M8 21h8"/></svg>
+    <span>Bar</span>
+  </a>
+  <a href="#booking" data-nav="booking">
+    <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
+    <span>Book Table</span>
+  </a>
+  <button type="button" id="cartBtnMobile" aria-label="Open cart">
+    <span class="bottom-nav-cart">
+      <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 7h15l-1.5 9h-12z"/><path d="M6 7L5 3H2"/><circle cx="9" cy="20" r="1.6"/><circle cx="18" cy="20" r="1.6"/></svg>
+      <span class="cart-count cart-count--badge" id="cartCountMobile" hidden>0</span>
+    </span>
+    <span>Cart</span>
+  </button>
+</nav>
 
 <!-- ======= Cart drawer ======= -->
 <div class="drawer-backdrop" id="drawerBackdrop" hidden></div>
@@ -345,42 +529,10 @@
     <h3>Your Order</h3>
     <button class="icon-btn" id="cartClose" aria-label="Close cart">✕</button>
   </div>
+  <div class="gold-rule gold-rule--drawer" aria-hidden="true"><span></span></div>
   <div class="cart-items" id="cartItems"></div>
   <div class="cart-foot" id="cartFoot"></div>
 </aside>
-
-<!-- ======= Checkout modal ======= -->
-<div class="modal-backdrop" id="checkoutModal" hidden>
-  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="checkoutTitle">
-    <button class="icon-btn modal-close" data-close-modal="checkoutModal" aria-label="Close checkout">✕</button>
-    <h3 id="checkoutTitle">Checkout</h3>
-    <div id="checkoutSummary"></div>
-    <form id="checkoutForm" novalidate>
-      <label>Your name *
-        <input type="text" name="name" required autocomplete="name" placeholder="e.g. Rahul Sharma">
-      </label>
-      <label>Phone / WhatsApp *
-        <input type="tel" name="phone" required autocomplete="tel" placeholder="10-digit mobile number" maxlength="13">
-      </label>
-      <label>Order type
-        <select name="orderType">
-          <option value="Takeaway / Pickup">Takeaway / Pickup from restaurant</option>
-          <option value="Dine-in">Dine-in (at my table)</option>
-        </select>
-      </label>
-      <label>Note for kitchen
-        <textarea name="notes" rows="2" placeholder="Less spicy, no onion…"></textarea>
-      </label>
-      <fieldset class="pay-options">
-        <legend>Payment</legend>
-        <label class="pay-option"><input type="radio" name="payment" value="Pay at Restaurant / UPI" checked> Pay at Restaurant / UPI</label>
-        <label class="pay-option" id="payOnlineOption" hidden><input type="radio" name="payment" value="Online (Razorpay)"> Pay Online — Card / UPI / NetBanking (Razorpay)</label>
-      </fieldset>
-      <p class="form-error" id="checkoutError" hidden></p>
-      <button type="submit" class="btn btn-gold btn-block" id="placeOrderBtn">Place Order</button>
-    </form>
-  </div>
-</div>
 
 <!-- ======= Order success + feedback modal ======= -->
 <div class="modal-backdrop" id="successModal" hidden>
@@ -406,7 +558,7 @@
 </div>
 
 <a class="whatsapp-float" href="https://wa.me/918572010111?text=Hello%20USA%20Gardens%20In%20Town!" target="_blank" rel="noopener" aria-label="Chat on WhatsApp">
-  <svg viewBox="0 0 32 32" width="28" height="28" fill="currentColor" aria-hidden="true"><path d="M16 3C9.4 3 4 8.3 4 14.9c0 2.4.7 4.7 2 6.7L4 29l7.6-2c1.3.7 2.8 1.1 4.4 1.1 6.6 0 12-5.3 12-11.9S22.6 3 16 3zm0 21.8c-1.5 0-2.9-.4-4.2-1.1l-.3-.2-3.1.8.8-3-.2-.3a9.7 9.7 0 0 1-1.5-5.1C7.5 10.6 11.3 6.8 16 6.8s8.5 3.8 8.5 8.5-3.8 9.5-8.5 9.5zm4.7-7.1c-.3-.1-1.5-.8-1.8-.8-.2-.1-.4-.1-.6.1-.2.3-.7.8-.8 1-.2.2-.3.2-.6.1a7.8 7.8 0 0 1-3.8-3.3c-.3-.5.3-.5.8-1.6.1-.2 0-.4 0-.5l-.8-1.9c-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.5.1-.7.3-.9.9-1.1 2.2-.2 3.9a13.6 13.6 0 0 0 5.3 4.7c2 .9 2.4.8 3.2.7.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.1-1.2 0-.1-.2-.2-.5-.3z"/></svg>
+  <svg viewBox="0 0 32 32" width="27" height="27" fill="currentColor" aria-hidden="true"><path d="M16 3C9.4 3 4 8.3 4 14.9c0 2.4.7 4.7 2 6.7L4 29l7.6-2c1.3.7 2.8 1.1 4.4 1.1 6.6 0 12-5.3 12-11.9S22.6 3 16 3zm0 21.8c-1.5 0-2.9-.4-4.2-1.1l-.3-.2-3.1.8.8-3-.2-.3a9.7 9.7 0 0 1-1.5-5.1C7.5 10.6 11.3 6.8 16 6.8s8.5 3.8 8.5 8.5-3.8 9.5-8.5 9.5zm4.7-7.1c-.3-.1-1.5-.8-1.8-.8-.2-.1-.4-.1-.6.1-.2.3-.7.8-.8 1-.2.2-.3.2-.6.1a7.8 7.8 0 0 1-3.8-3.3c-.3-.5.3-.5.8-1.6.1-.2 0-.4 0-.5l-.8-1.9c-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.5.1-.7.3-.9.9-1.1 2.2-.2 3.9a13.6 13.6 0 0 0 5.3 4.7c2 .9 2.4.8 3.2.7.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.1-1.2 0-.1-.2-.2-.5-.3z"/></svg>
 </a>
 
 <div class="toast" id="toast" hidden></div>

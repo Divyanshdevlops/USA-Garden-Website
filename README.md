@@ -2,7 +2,7 @@
 
 A luxury fine-dine website for **USA Gardens In Town Restaurant & Bar, Ambala City** — royal maroon & gold design, separate Restaurant and Bar menus with the real printed-menu dishes and prices, online ordering, table booking, after-order feedback, Google Reviews and a full admin panel.
 
-> **Live demo:** _add Netlify URL here after deployment_
+> **Live site:** https://usagardensambala.web.app
 > **Screenshots:** _add screenshots here (home, restaurant menu, bar menu, admin panel)_
 
 ## Features

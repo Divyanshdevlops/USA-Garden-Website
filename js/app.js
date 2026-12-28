@@ -20,6 +20,7 @@
     const d = new Date(iso);
     return isNaN(d) ? "" : d.toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
   };
+  const fv = (form, name) => form.elements.namedItem(name);
   function validPhone(raw) {
     const digits = String(raw || "").replace(/\D/g, "").slice(-10);
     return /^[6-9]\d{9}$/.test(digits) ? digits : null;
@@ -161,33 +162,93 @@
     return true;
   }
 
+  function vegMarkHTML(isVeg) {
+    return `<span class="veg-mark ${isVeg ? "veg-mark--veg" : "veg-mark--nonveg"}" title="${isVeg ? "Veg" : "Non-veg"}" aria-label="${isVeg ? "Vegetarian" : "Non-vegetarian"}"><span></span></span>`;
+  }
+  function cartQtyFor(name, variant) {
+    const line = cart.find((l) => l.key === name + "|" + (variant || ""));
+    return line ? line.qty : 0;
+  }
+  // Maroon "Add" pill that becomes a − qty + stepper once in the cart
+  function addControlHTML(name, variant, price, veg) {
+    const qty = cartQtyFor(name, variant);
+    if (!qty) {
+      return `<button class="add-btn" data-add-item data-name="${esc(name)}" data-variant="${esc(variant || "")}" data-price="${price}" data-veg="${veg ? 1 : 0}">Add</button>`;
+    }
+    return `<span class="stepper">
+      <button type="button" data-step="-1" data-name="${esc(name)}" data-variant="${esc(variant || "")}" aria-label="Remove one ${esc(name)}">−</button>
+      <strong>${qty}</strong>
+      <button type="button" data-step="1" data-name="${esc(name)}" data-variant="${esc(variant || "")}" data-price="${price}" data-veg="${veg ? 1 : 0}" aria-label="Add one more ${esc(name)}">+</button>
+    </span>`;
+  }
+
+  // Selected variant per item name (first visible variant by default)
+  const selectedVariant = {};
   function itemHTML(item, menuKey) {
     const variants = visibleVariants(item);
     const isVegShown = variants ? variants.every((v) => v.veg) : item.veg;
     let side = "";
+    let chips = "";
     if (item.price === null && !variants) {
       side = `<div class="menu-item-side"><span class="ask-server">Ask server</span></div>`;
     } else if (variants) {
-      const opts = variants.map((v, i) =>
-        `<option value="${i}">${esc(v.label)} — ${inr(v.price)}</option>`).join("");
+      let sel = variants.findIndex((v) => v.label === selectedVariant[item.name]);
+      if (sel < 0) sel = 0;
+      const chosen = variants[sel];
+      chips = `<div class="variant-chips">${variants.map((v, i) =>
+        `<button type="button" class="variant-chip${i === sel ? " selected" : ""}" data-variant-chip data-name="${esc(item.name)}" data-variant="${esc(v.label)}" data-menu="${menuKey}">${esc(v.label)} · ${inr(v.price)}</button>`).join("")}</div>`;
       side = `<div class="menu-item-side">
-        <select class="variant-select" aria-label="Choose option for ${esc(item.name)}">${opts}</select><br>
-        <button class="add-btn" data-add data-menu="${menuKey}" data-name="${esc(item.name)}">ADD +</button>
+        <span class="price">${inr(chosen.price)}</span>
+        ${addControlHTML(item.name, chosen.label, chosen.price, chosen.veg)}
       </div>`;
     } else {
       side = `<div class="menu-item-side">
-        <span class="price">${inr(item.price)}</span><br>
-        <button class="add-btn" data-add data-menu="${menuKey}" data-name="${esc(item.name)}">ADD +</button>
+        <span class="price">${inr(item.price)}</span>
+        ${addControlHTML(item.name, "", item.price, item.veg)}
       </div>`;
     }
     return `<article class="menu-item">
       <div class="menu-item-info">
-        <div class="menu-item-name"><span class="veg-dot ${isVegShown ? "veg-dot--veg" : "veg-dot--nonveg"}" title="${isVegShown ? "Veg" : "Non-veg"}"></span>${esc(item.name)}</div>
+        <div class="menu-item-name">${vegMarkHTML(isVegShown)}${esc(item.name)}</div>
         ${item.desc ? `<p class="menu-item-desc">${esc(item.desc)}</p>` : ""}
+        ${chips}
       </div>
       ${side}
     </article>`;
   }
+
+  const BUFFET_PANEL_HTML = `
+    <section class="buffet-panel damask-band" id="cat-restaurant-buffet">
+      <p class="kicker kicker--center kicker--on-dark">Celebrations</p>
+      <h3>Buffets &amp; Party Halls</h3>
+      <div class="gold-rule" aria-hidden="true"><span></span></div>
+      <div class="buffet-grid">
+        <article class="buffet-card">
+          <h3>Veg Buffet</h3>
+          <ul class="diamond-list">
+            <li>Soft beverages — choose any two</li>
+            <li>Appetizers — choose any three + one premium</li>
+            <li>Soup of your choice</li>
+            <li>Paneer &amp; dal of your choice, seasonal veg</li>
+            <li>Rice, assorted breads, salad, raita &amp; papad</li>
+            <li>Gulab Jamun, ice cream &amp; sweet of the day</li>
+          </ul>
+        </article>
+        <article class="buffet-card">
+          <h3>Non-Veg Buffet</h3>
+          <ul class="diamond-list">
+            <li>Soft beverages — choose any two</li>
+            <li>Tandoori &amp; Chinese appetizers — choose any three + one premium</li>
+            <li>Soup of your choice</li>
+            <li>Chicken main, paneer &amp; dal of your choice</li>
+            <li>Rice / biryani, assorted breads, salad, raita &amp; papad</li>
+            <li>Gulab Jamun, ice cream &amp; sweet of the day</li>
+          </ul>
+        </article>
+      </div>
+      <div class="buffet-panel-cta"><a class="btn btn-gold" href="#booking">Enquire &amp; Book</a></div>
+      <p class="footnote footnote--on-dark">Per-person buffet pricing on enquiry — call +91 85720 10111. Taxes extra, T&amp;C apply.</p>
+    </section>`;
 
   const menuState = { restaurant: { query: "" }, bar: { query: "" } };
   let spyObserver = null;
@@ -196,18 +257,30 @@
     const body = $("#" + menuKey + "Menu");
     const chipsBar = $("#" + menuKey + "Cats");
     const query = menuState[menuKey].query.trim().toLowerCase();
-    let html = "";
+    let cards = "";
     let chips = "";
     MENU[menuKey].forEach((cat) => {
+      if (menuKey === "restaurant" && cat.id === "buffet") {
+        // Buffet renders as the damask panel after the grid, not a plain card
+        if (!query || "buffet party halls veg non-veg".includes(query)) {
+          chips += `<button class="cat-chip" data-chip="${menuKey}:${cat.id}">${esc(cat.title)}</button>`;
+        }
+        return;
+      }
       const items = cat.items.map(normalizeItem).filter((it) => itemVisible(it, query));
       if (!items.length) return;
       chips += `<button class="cat-chip" data-chip="${menuKey}:${cat.id}">${esc(cat.title)}</button>`;
-      html += `<section class="menu-category" id="cat-${menuKey}-${cat.id}">
-        <div class="menu-category-head"><h3>${esc(cat.title)}</h3>
-        ${cat.note ? `<span class="cat-note">${esc(cat.note)}</span>` : ""}</div>
+      cards += `<section class="menu-category" id="cat-${menuKey}-${cat.id}">
+        <h3>${esc(cat.title)}</h3>
+        <div class="gold-rule" aria-hidden="true"><span></span></div>
+        ${cat.note ? `<span class="cat-note">${esc(cat.note)}</span>` : ""}
         <div class="menu-items">${items.map((it) => itemHTML(it, menuKey)).join("")}</div>
       </section>`;
     });
+    let html = cards ? `<div class="menu-grid">${cards}</div>` : "";
+    if (menuKey === "restaurant" && (!query || "buffet party halls veg non-veg".includes(query))) {
+      html += BUFFET_PANEL_HTML;
+    }
     body.innerHTML = html || `<p class="menu-empty">No items match${query ? ` “${esc(query)}”` : ""}${vegOnly ? " in Only Veg mode" : ""}. Try another search.</p>`;
     chipsBar.innerHTML = chips;
     setupScrollSpy(menuKey);
@@ -223,7 +296,7 @@
 
   function setupScrollSpy(menuKey) {
     if (spyObserver) spyObserver.disconnect();
-    const sections = $$("#" + menuKey + "Menu .menu-category");
+    const sections = $$("#" + menuKey + "Menu .menu-category, #" + menuKey + "Menu .buffet-panel");
     if (!sections.length || !("IntersectionObserver" in window)) return;
     spyObserver = new IntersectionObserver((entries) => {
       entries.forEach((entry) => {
@@ -243,28 +316,32 @@
     }
   }
 
-  /* ---------------- Signature dishes (home) ---------------- */
+  /* ---------------- House favourites (home) ---------------- */
   const SIGNATURES = [
-    { name: "Butter Chicken", price: 365, veg: 0, desc: "Old-Delhi style, tomato-makhani gravy", img: "https://images.unsplash.com/photo-1585937421612-70a008356fbe?auto=format&fit=crop&w=800&q=80" },
-    { name: "Paneer Tikka", price: 285, veg: 1, desc: "Charred cottage cheese, mint chutney", img: "https://images.unsplash.com/photo-1567188040759-fb8a883dc6d8?auto=format&fit=crop&w=800&q=80" },
-    { name: "Hyderabadi Chicken Dum Biryani", price: 365, veg: 0, desc: "Sealed handi, saffron, served with raita", img: "https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?auto=format&fit=crop&w=800&q=80" },
-    { name: "Dal Makhani", price: 245, veg: 1, desc: "Slow-simmered black dal, white butter", img: "https://images.unsplash.com/photo-1546833999-b9f581a1996d?auto=format&fit=crop&w=800&q=80" }
+    { name: "Family Combo (Veg, serves 4)", label: "Family Combo Veg", price: 1199, veg: 1, desc: "Assorted starters, two mains, dal, rice/biryani, breads, dessert & soft drinks — a feast for four." },
+    { name: "Family Combo (Non-Veg, serves 4)", label: "Family Combo Non-Veg", price: 1499, veg: 0, desc: "Assorted starters, two mains, dal, rice/biryani, breads, dessert & soft drinks — a feast for four." },
+    { name: "Grub-Shub LIIT + Snacks", label: "Grub-Shub LIIT + Snacks", price: 599, veg: 1, desc: "A 500 ml L.I.I.T. (Classic / Cranberry / Masala / Spicy Jamun) with spring rolls, fries, onion rings or crackling corn." },
+    { name: "Paneer Tikka", label: "Paneer Tikka", price: 285, veg: 1, desc: "Charred cottage cheese — Classic, Malai, Hariyali or Achari, straight from the tandoor." },
+    { name: "Butter Chicken", label: "Butter Chicken", price: 365, veg: 0, desc: "Old-Delhi style chicken in a silky tomato-makhani gravy. The house legend." },
+    { name: "Kunafa Gulab Jamun", label: "Kunafa Gulab Jamun", price: 195, veg: 1, desc: "Warm gulab jamun wrapped in crisp kunafa — the sweet ending Ambala talks about." }
   ];
   function renderSignatures() {
     const grid = $("#signatureGrid");
     const list = vegOnly ? SIGNATURES.filter((s) => s.veg) : SIGNATURES;
     grid.innerHTML = list.map((s) => `
-      <article class="signature-card">
-        <img src="${s.img}" alt="${esc(s.name)}" loading="lazy">
-        <div class="signature-card-body">
-          <h3><span class="veg-dot ${s.veg ? "veg-dot--veg" : "veg-dot--nonveg"}"></span>${esc(s.name)}</h3>
-          <p>${esc(s.desc)}</p>
-          <div class="signature-foot">
-            <span class="price">${inr(s.price)}</span>
-            <button class="add-btn" data-add-signature="${esc(s.name)}" data-price="${s.price}" data-veg="${s.veg}">ADD +</button>
-          </div>
+      <article class="fav-card">
+        <h3>${vegMarkHTML(!!s.veg)}${esc(s.label)}</h3>
+        <p>${esc(s.desc)}</p>
+        <div class="fav-foot">
+          <span class="price">${inr(s.price)}</span>
+          ${addControlHTML(s.name, "", s.price, !!s.veg)}
         </div>
       </article>`).join("");
+  }
+  // Re-render whichever Add/stepper controls are on screen after cart changes
+  function refreshAddControls() {
+    renderSignatures();
+    if (currentView === "restaurant" || currentView === "bar") renderMenu(currentView);
   }
 
   /* ---------------- Cart ---------------- */
@@ -279,13 +356,17 @@
     else cart.push({ key, name, variant: variant || "", price, qty: 1, veg: !!veg });
     saveCart();
     renderCart();
+    refreshAddControls();
     toast(`${name}${variant ? " (" + variant + ")" : ""} added to your order`);
   }
 
   function renderCart() {
-    const count = $("#cartCount");
-    count.textContent = cartQty();
-    count.hidden = cartQty() === 0;
+    ["#cartCount", "#cartCountMobile"].forEach((sel) => {
+      const el = $(sel);
+      if (!el) return;
+      el.textContent = cartQty();
+      el.hidden = cartQty() === 0;
+    });
     const wrap = $("#cartItems");
     const foot = $("#cartFoot");
     if (!cart.length) {
@@ -296,8 +377,8 @@
     }
     wrap.innerHTML = cart.map((l) => `
       <div class="cart-line">
-        <div>
-          <div class="cart-line-name"><span class="veg-dot ${l.veg ? "veg-dot--veg" : "veg-dot--nonveg"}"></span> ${esc(l.name)}</div>
+        <div class="cart-line-info">
+          <div class="cart-line-name">${vegMarkHTML(l.veg)}${esc(l.name)}</div>
           ${l.variant ? `<div class="cart-line-variant">${esc(l.variant)}</div>` : ""}
           <div class="cart-line-variant">${inr(l.price)} each</div>
         </div>
@@ -306,12 +387,12 @@
           <strong>${l.qty}</strong>
           <button data-qty="1" data-key="${esc(l.key)}" aria-label="Increase quantity">+</button>
         </div>
-        <strong>${inr(l.price * l.qty)}</strong>
+        <span class="cart-line-total">${inr(l.price * l.qty)}</span>
       </div>`).join("");
     foot.innerHTML = `
-      <div class="cart-total-row"><span>Total</span><span>${inr(cartTotal())}</span></div>
+      <div class="cart-total-row"><span>Subtotal</span><span>${inr(cartTotal())}</span></div>
       <p class="cart-tax-note">Taxes extra as applicable, payable at the restaurant.</p>
-      <button class="btn btn-gold btn-block" id="checkoutBtn">Proceed to Checkout</button>`;
+      <button class="btn btn-gold btn-block" id="checkoutBtn">Proceed to Checkout · ${inr(cartTotal())}</button>`;
     $("#checkoutBtn").addEventListener("click", openCheckout);
   }
 
@@ -330,12 +411,14 @@
   function openCheckout() {
     if (!cart.length) return;
     closeCart();
+    location.hash = "#checkout";
+  }
+  function renderCheckout() {
     $("#checkoutSummary").innerHTML =
       cart.map((l) => `<div class="checkout-line"><span>${esc(l.name)}${l.variant ? " (" + esc(l.variant) + ")" : ""} × ${l.qty}</span><span>${inr(l.price * l.qty)}</span></div>`).join("") +
       `<div class="checkout-total"><span>Total</span><span>${inr(cartTotal())}</span></div>`;
     $("#payOnlineOption").hidden = !settings.razorpayKeyId;
     $("#checkoutError").hidden = true;
-    $("#checkoutModal").hidden = false;
   }
 
   async function placeOrder(formData) {
@@ -360,6 +443,7 @@
     cart = [];
     saveCart();
     renderCart();
+    refreshAddControls();
     return saved;
   }
 
@@ -386,7 +470,7 @@
   }
 
   function showOrderSuccess(order) {
-    $("#checkoutModal").hidden = true;
+    location.hash = "#home";
     $("#successBody").innerHTML = `
       <div class="order-success-icon">🎉</div>
       <h3>Order Received!</h3>
@@ -421,6 +505,8 @@
     timeSel.innerHTML = opts;
     const dateInput = $('#bookingForm input[name="date"]');
     dateInput.min = new Date().toISOString().slice(0, 10);
+    const gv = $("#guestsValue");
+    if (gv) gv.textContent = $("#guestsInput").value || "2";
   }
 
   /* ---------------- Admin ---------------- */
@@ -478,7 +564,7 @@
           ${o.status !== "Completed" ? `<button data-order-status="Preparing" data-id="${esc(o.id)}">Mark Preparing</button>
           <button data-order-status="Completed" data-id="${esc(o.id)}">Mark Completed</button>` : ""}
           ${!String(o.paymentStatus).startsWith("Paid") ? `<button data-order-paid="${esc(o.id)}">Mark Paid</button>` : ""}
-          <a class="btn btn-sm" style="border:1.5px solid var(--gold);color:var(--maroon-800)" target="_blank" rel="noopener"
+          <a class="btn-wa" target="_blank" rel="noopener"
              href="https://wa.me/91${esc(o.phone)}?text=${encodeURIComponent("Hello " + o.customerName + ", your USA Gardens In Town order is confirmed!")}">WhatsApp Customer</a>
         </div>
       </article>`).join("")
@@ -495,7 +581,7 @@
         <div class="admin-actions">
           ${b.status !== "Confirmed" ? `<button data-booking-status="Confirmed" data-id="${esc(b.id)}">Confirm</button>` : ""}
           ${b.status !== "Cancelled" ? `<button data-booking-status="Cancelled" data-id="${esc(b.id)}">Cancel</button>` : ""}
-          <a class="btn btn-sm" style="border:1.5px solid var(--gold);color:var(--maroon-800)" target="_blank" rel="noopener"
+          <a class="btn-wa" target="_blank" rel="noopener"
              href="https://wa.me/91${esc(b.phone)}?text=${encodeURIComponent("Hello " + b.name + ", your table at USA Gardens In Town is confirmed for " + b.date + " at " + b.time + ".")}">WhatsApp Guest</a>
         </div>
       </article>`).join("")
@@ -513,15 +599,15 @@
       : `<p class="admin-empty">No feedback yet. After-order feedback will appear here.</p>`;
 
     const form = $("#settingsForm");
-    form.adminEmail.value = settings.adminEmail;
-    form.razorpayKeyId.value = settings.razorpayKeyId || "";
-    form.demoPassword.value = settings.demoPassword || "";
+    fv(form, "adminEmail").value = settings.adminEmail;
+    fv(form, "razorpayKeyId").value = settings.razorpayKeyId || "";
+    fv(form, "demoPassword").value = settings.demoPassword || "";
     $("#demoPasswordField").style.display = FIREBASE_MODE ? "none" : "";
     $("#demoPasswordNote").style.display = FIREBASE_MODE ? "none" : "";
   }
 
   /* ---------------- Routing ---------------- */
-  const VIEWS = ["home", "restaurant", "bar", "booking", "admin"];
+  const VIEWS = ["home", "restaurant", "bar", "booking", "checkout", "admin"];
   function route() {
     let hash = (location.hash || "#home").replace("#", "");
     if (hash === "reviews" || hash === "contact") {
@@ -543,23 +629,17 @@
     currentView = hash;
   }
   function showView(view) {
+    if (view === "checkout" && !cart.length) view = "home";
     VIEWS.forEach((v) => { $("#view-" + v).hidden = v !== view; });
-    $$(".main-nav a").forEach((a) => a.classList.toggle("active", a.dataset.nav === view));
-    $("#mainNav").classList.remove("open");
-    $("#menuBtn").setAttribute("aria-expanded", "false");
+    $$("[data-nav]").forEach((a) => a.classList.toggle("active", a.dataset.nav === view));
     if (view === "restaurant" || view === "bar") renderMenu(view);
+    if (view === "checkout") renderCheckout();
     if (view === "admin") showAdmin();
   }
 
   /* ---------------- Events ---------------- */
   function bindEvents() {
     window.addEventListener("hashchange", route);
-
-    $("#menuBtn").addEventListener("click", () => {
-      const nav = $("#mainNav");
-      const open = nav.classList.toggle("open");
-      $("#menuBtn").setAttribute("aria-expanded", String(open));
-    });
 
     const vegToggle = $("#vegToggle");
     vegToggle.checked = vegOnly;
@@ -590,29 +670,30 @@
       const goto = e.target.closest("[data-goto-cat]");
       if (goto) { pendingCategory = goto.dataset.gotoCat; return; }
 
-      const addBtn = e.target.closest("[data-add]");
-      if (addBtn) {
-        const menuKey = addBtn.dataset.menu;
-        const name = addBtn.dataset.name;
-        let found = null;
-        MENU[menuKey].forEach((cat) => cat.items.forEach((raw) => {
-          const item = normalizeItem(raw);
-          if (item.name === name) found = item;
-        }));
-        if (!found) return;
-        const variants = visibleVariants(found);
-        if (variants) {
-          const select = addBtn.closest(".menu-item").querySelector(".variant-select");
-          const v = variants[Number(select.value) || 0];
-          addToCart(found.name, v.label, v.price, v.veg);
-        } else {
-          addToCart(found.name, "", found.price, found.veg);
-        }
+      const variantChip = e.target.closest("[data-variant-chip]");
+      if (variantChip) {
+        selectedVariant[variantChip.dataset.name] = variantChip.dataset.variant;
+        renderMenu(variantChip.dataset.menu);
         return;
       }
-      const sigBtn = e.target.closest("[data-add-signature]");
-      if (sigBtn) {
-        addToCart(sigBtn.dataset.addSignature, "", Number(sigBtn.dataset.price), sigBtn.dataset.veg === "1");
+      const addBtn = e.target.closest("[data-add-item]");
+      if (addBtn) {
+        addToCart(addBtn.dataset.name, addBtn.dataset.variant,
+          Number(addBtn.dataset.price), addBtn.dataset.veg === "1");
+        return;
+      }
+      const stepBtn = e.target.closest("[data-step]");
+      if (stepBtn) {
+        const key = stepBtn.dataset.name + "|" + (stepBtn.dataset.variant || "");
+        const line = cart.find((l) => l.key === key);
+        if (Number(stepBtn.dataset.step) > 0) {
+          addToCart(stepBtn.dataset.name, stepBtn.dataset.variant,
+            Number(stepBtn.dataset.price), stepBtn.dataset.veg === "1");
+        } else if (line) {
+          line.qty -= 1;
+          if (line.qty <= 0) cart = cart.filter((l) => l !== line);
+          saveCart(); renderCart(); refreshAddControls();
+        }
         return;
       }
       const qtyBtn = e.target.closest("[data-qty]");
@@ -621,7 +702,7 @@
         if (line) {
           line.qty += Number(qtyBtn.dataset.qty);
           if (line.qty <= 0) cart = cart.filter((l) => l !== line);
-          saveCart(); renderCart();
+          saveCart(); renderCart(); refreshAddControls();
         }
         return;
       }
@@ -648,22 +729,33 @@
     });
 
     $("#cartBtn").addEventListener("click", openCart);
+    $("#cartBtnMobile").addEventListener("click", openCart);
     $("#cartClose").addEventListener("click", closeCart);
     $("#drawerBackdrop").addEventListener("click", closeCart);
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
         closeCart();
-        $("#checkoutModal").hidden = true;
         $("#successModal").hidden = true;
       }
     });
+
+    // Guests stepper (booking form)
+    const guestsInput = $("#guestsInput");
+    const guestsValue = $("#guestsValue");
+    const setGuests = (n) => {
+      const v = Math.min(20, Math.max(1, n));
+      guestsInput.value = v;
+      guestsValue.textContent = v;
+    };
+    $("#guestsMinus").addEventListener("click", () => setGuests(Number(guestsInput.value) - 1));
+    $("#guestsPlus").addEventListener("click", () => setGuests(Number(guestsInput.value) + 1));
 
     $("#checkoutForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       const form = e.target;
       const err = $("#checkoutError");
-      const phone = validPhone(form.phone.value);
-      if (!form.name.value.trim()) { err.textContent = "Please enter your name."; err.hidden = false; return; }
+      const phone = validPhone(fv(form, "phone").value);
+      if (!fv(form, "name").value.trim()) { err.textContent = "Please enter your name."; err.hidden = false; return; }
       if (!phone) { err.textContent = "Please enter a valid 10-digit mobile number."; err.hidden = false; return; }
       err.hidden = true;
       const btn = $("#placeOrderBtn");
@@ -671,11 +763,11 @@
       btn.textContent = "Placing order…";
       try {
         lastOrder = await placeOrder({
-          name: form.name.value.trim(),
+          name: fv(form, "name").value.trim(),
           phone,
-          orderType: form.orderType.value,
-          notes: form.notes.value.trim(),
-          payment: form.payment.value
+          orderType: fv(form, "orderType").value,
+          notes: fv(form, "notes").value.trim(),
+          payment: fv(form, "payment").value
         });
         form.reset();
         showOrderSuccess(lastOrder);
@@ -703,9 +795,42 @@
           name: lastOrder ? lastOrder.customerName : "Guest",
           phone: lastOrder ? lastOrder.phone : "",
           rating: feedbackRating,
-          comment: e.target.comment.value.trim()
+          comment: fv(e.target, "comment").value.trim()
         });
         $("#successModal").hidden = true;
+        toast("Thank you for your feedback! ★");
+      } catch (ex) {
+        toast("Feedback could not be saved. Please try again.");
+      }
+    });
+
+    // Standalone feedback form (booking page)
+    let feedbackRating2 = 0;
+    const paintStars2 = () => {
+      $$("#starPicker2 button").forEach((b) => {
+        b.classList.toggle("lit", Number(b.dataset.star) <= feedbackRating2);
+      });
+    };
+    $$("#starPicker2 button").forEach((b) => {
+      b.addEventListener("click", () => {
+        feedbackRating2 = Number(b.dataset.star);
+        paintStars2();
+      });
+    });
+    $("#feedbackForm2").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!feedbackRating2) { toast("Please tap the stars to rate us"); return; }
+      try {
+        await DB.add("feedback", {
+          orderId: "",
+          name: fv(e.target, "name").value.trim() || "Guest",
+          phone: "",
+          rating: feedbackRating2,
+          comment: fv(e.target, "comment").value.trim()
+        });
+        e.target.reset();
+        feedbackRating2 = 0;
+        paintStars2();
         toast("Thank you for your feedback! ★");
       } catch (ex) {
         toast("Feedback could not be saved. Please try again.");
@@ -716,22 +841,22 @@
       e.preventDefault();
       const form = e.target;
       const err = $("#bookingError");
-      const phone = validPhone(form.phone.value);
-      if (!form.name.value.trim()) { err.textContent = "Please enter your name."; err.hidden = false; return; }
+      const phone = validPhone(fv(form, "phone").value);
+      if (!fv(form, "name").value.trim()) { err.textContent = "Please enter your name."; err.hidden = false; return; }
       if (!phone) { err.textContent = "Please enter a valid 10-digit mobile number."; err.hidden = false; return; }
-      if (!form.date.value || !form.time.value || !form.guests.value) {
+      if (!fv(form, "date").value || !fv(form, "time").value || !fv(form, "guests").value) {
         err.textContent = "Please choose date, time and number of guests."; err.hidden = false; return;
       }
       err.hidden = true;
       try {
         const booking = await DB.add("bookings", {
-          name: form.name.value.trim(),
+          name: fv(form, "name").value.trim(),
           phone,
-          date: form.date.value,
-          time: form.time.value,
-          guests: form.guests.value,
-          seating: form.seating.value,
-          notes: form.notes.value.trim(),
+          date: fv(form, "date").value,
+          time: fv(form, "time").value,
+          guests: fv(form, "guests").value,
+          seating: fv(form, "seating").value,
+          notes: fv(form, "notes").value.trim(),
           status: "Requested"
         });
         form.reset();
@@ -758,7 +883,7 @@
       const err = $("#adminLoginError");
       err.hidden = true;
       try {
-        await adminLogin(form.email.value.trim(), form.password.value);
+        await adminLogin(fv(form, "email").value.trim(), fv(form, "password").value);
         form.reset();
         showAdmin();
         toast("Welcome back, Admin");
@@ -786,9 +911,9 @@
       const form = e.target;
       try {
         await DB.saveSettings({
-          adminEmail: form.adminEmail.value.trim() || settings.adminEmail,
-          razorpayKeyId: form.razorpayKeyId.value.trim(),
-          demoPassword: form.demoPassword.value || settings.demoPassword
+          adminEmail: fv(form, "adminEmail").value.trim() || settings.adminEmail,
+          razorpayKeyId: fv(form, "razorpayKeyId").value.trim(),
+          demoPassword: fv(form, "demoPassword").value || settings.demoPassword
         });
         toast(settings.razorpayKeyId
           ? "Settings saved — online payment is now ON at checkout"
