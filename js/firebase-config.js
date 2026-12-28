@@ -53,12 +53,13 @@
    ============================================================ */
 
 const FIREBASE_CONFIG = {
-  apiKey: "YOUR_FIREBASE_API_KEY",
-  authDomain: "YOUR_PROJECT.firebaseapp.com",
-  projectId: "YOUR_PROJECT_ID",
-  storageBucket: "YOUR_PROJECT.appspot.com",
-  messagingSenderId: "YOUR_SENDER_ID",
-  appId: "YOUR_APP_ID"
+  apiKey: "AIzaSyD4L7X4o5KFy4PmP5g5-bL_tiVbM_oTs28",
+  authDomain: "usagardenambala.firebaseapp.com",
+  projectId: "usagardenambala",
+  storageBucket: "usagardenambala.firebasestorage.app",
+  messagingSenderId: "311951544511",
+  appId: "1:311951544511:web:67e6fe582c3db1907ff60a",
+  measurementId: "G-6ZXLJ6N54Q"
 };
 
 /* Default admin email (changeable later in Admin → Settings).
