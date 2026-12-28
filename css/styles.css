@@ -236,9 +236,9 @@ h1, h2, h3, .brand-name { font-family: "Playfair Display", Georgia, serif; }
 .hero-overlay {
   position: absolute; inset: 0;
   background: linear-gradient(to top,
-    #10060a 0%,
-    rgba(42, 13, 18, .55) 45%,
-    rgba(16, 6, 10, .30) 100%);
+    rgba(16, 6, 10, .92) 0%,
+    rgba(42, 13, 18, .38) 45%,
+    rgba(16, 6, 10, .12) 100%);
 }
 .hero-content {
   position: relative; z-index: 1; height: 100%;
