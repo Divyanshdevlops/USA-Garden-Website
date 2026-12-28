@@ -496,7 +496,7 @@
         <a href="#bar">Bar Menu</a>
         <a href="#booking">Book a Table</a>
         <a href="#reviews">Google Reviews</a>
-        <a href="#admin">Admin Login</a>
+        <a href="/admin">Admin Login</a>
       </p>
     </div>
     <div>
@@ -578,11 +578,19 @@
         <button type="button" data-star="4" aria-label="4 stars">★</button>
         <button type="button" data-star="5" aria-label="5 stars">★</button>
       </div>
-      <label>Your feedback
-        <textarea name="comment" rows="3" placeholder="Tell us what you loved…"></textarea>
+      <p class="review-hint">Tap what you loved — we'll draft your review, you can edit it:</p>
+      <div class="review-chips" id="reviewChips" aria-label="Review keywords"></div>
+      <label>Your review
+        <textarea name="comment" id="reviewText" rows="4" placeholder="Tap the stars and keywords above, or write your own…"></textarea>
       </label>
-      <button type="submit" class="btn btn-gold btn-block">Submit Feedback</button>
-      <p class="form-note">Happy with us? <a href="https://www.google.com/maps/search/?api=1&query=USA+Gardens+In+Town+Restaurant+%26+Bar+Model+Town+Road+Ambala" target="_blank" rel="noopener">Review us on Google ★</a></p>
+      <div class="review-actions">
+        <button type="button" class="btn btn-outline-gold btn-outline-gold--adaptive btn-sm" id="regenReview">↻ Generate another</button>
+      </div>
+      <div id="googleReviewBox">
+        <button type="button" class="btn btn-gold btn-block" id="postGoogleReview">★ Post this review on Google</button>
+        <p class="form-note" id="googleReviewNote">We'll copy your review text — just paste it on Google and tap Post.</p>
+      </div>
+      <button type="submit" class="btn btn-outline-gold btn-outline-gold--adaptive btn-block" id="submitFeedbackBtn">Submit Feedback to Restaurant</button>
     </form>
   </div>
 </div>

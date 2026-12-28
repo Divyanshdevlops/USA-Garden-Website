@@ -34,6 +34,105 @@
     toastTimer = setTimeout(() => { t.hidden = true; }, 2800);
   }
 
+  /* ---------------- Restaurant constants ---------------- */
+  const RESTAURANT = {
+    name: "USA Gardens In Town Restaurant & Bar",
+    address: "1140 Manauli House (Sector 1), Model Town Road, opposite Old Session Court, Ambala, Haryana 134003",
+    phoneDisplay: "+91 85720 10111",
+    whatsapp: "918572010111"
+  };
+  // Google listing (Maps search opens the USA Gardens In Town listing,
+  // where the Write a review button lives; no ChIJ place_id is published).
+  const GOOGLE_REVIEW_URL =
+    "https://www.google.com/maps/search/?api=1&query=USA+Gardens+In+Town+Restaurant+%26+Bar+Model+Town+Road+Ambala";
+  const GST_RATE = 0.05; // 5% total: CGST 2.5% + SGST 2.5% (menu prices are taxes-extra)
+  const round2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
+  const money = (n) => "₹" + Number(n).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  function gstBreakdown(subtotal) {
+    const sub = round2(subtotal);
+    const gst = round2(sub * GST_RATE);
+    const cgst = round2(gst / 2);
+    const sgst = round2(gst - cgst);
+    return { subtotal: sub, cgst, sgst, gst, grandTotal: round2(sub + gst) };
+  }
+  function makeBillNo(date) {
+    const d = date || new Date();
+    const ymd = d.getFullYear() + String(d.getMonth() + 1).padStart(2, "0") + String(d.getDate()).padStart(2, "0");
+    const rand = Math.random().toString(36).slice(2, 6).toUpperCase().padEnd(4, "0");
+    const tail = Date.now().toString(36).slice(-2).toUpperCase();
+    return "UG-" + ymd + "-" + rand + tail;
+  }
+  function billText(order) {
+    const b = gstBreakdown(order.subtotal != null ? order.subtotal
+      : (order.items || []).reduce((s, i) => s + i.price * i.qty, 0));
+    const when = new Date(order.createdAt || Date.now()).toLocaleString("en-IN",
+      { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
+    const lines = [
+      "*" + RESTAURANT.name + "*",
+      RESTAURANT.address,
+      "Phone: " + RESTAURANT.phoneDisplay,
+      "--------------------------------",
+      "*TAX INVOICE / BILL*",
+      "Bill No: " + (order.billNo || "—"),
+      "Date: " + when,
+      "Customer: " + order.customerName + " (" + order.phone + ")",
+      "Order type: " + order.orderType,
+      "--------------------------------"
+    ];
+    (order.items || []).forEach((i) => {
+      lines.push(i.name + (i.variant ? " (" + i.variant + ")" : "") +
+        "  x" + i.qty + "  @ " + money(i.price) + "  =  " + money(i.price * i.qty));
+    });
+    lines.push(
+      "--------------------------------",
+      "Subtotal: " + money(b.subtotal),
+      "CGST (2.5%): " + money(b.cgst),
+      "SGST (2.5%): " + money(b.sgst),
+      "*Grand Total (incl. GST): " + money(b.grandTotal) + "*",
+      "Payment: " + order.paymentMethod + " — " + order.paymentStatus,
+      "--------------------------------",
+      "Thank you for dining with us! 🙏",
+      "Please visit again — USA Gardens In Town, Ambala City"
+    );
+    return lines.join("\n");
+  }
+  function invoiceHTML(order) {
+    const b = gstBreakdown(order.subtotal != null ? order.subtotal
+      : (order.items || []).reduce((s, i) => s + i.price * i.qty, 0));
+    const when = new Date(order.createdAt || Date.now()).toLocaleString("en-IN",
+      { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
+    return `
+    <div class="invoice-card" id="invoiceCard">
+      <div class="invoice-head">
+        <div class="invoice-brand">USA Gardens <em>In Town</em></div>
+        <div class="invoice-sub">Restaurant &amp; Bar · Ambala City</div>
+        <p>${esc(RESTAURANT.address)}<br>Phone / WhatsApp: ${esc(RESTAURANT.phoneDisplay)}</p>
+      </div>
+      <div class="invoice-title">Tax Invoice / Bill</div>
+      <div class="invoice-meta">
+        <span>Bill No: <strong>${esc(order.billNo || "—")}</strong></span>
+        <span>${esc(when)}</span>
+        <span>Customer: <strong>${esc(order.customerName)}</strong> · ${esc(order.phone)}</span>
+        <span>${esc(order.orderType)}</span>
+      </div>
+      <table class="invoice-table">
+        <thead><tr><th>Item</th><th>Qty</th><th>Rate</th><th>Amount</th></tr></thead>
+        <tbody>${(order.items || []).map((i) => `<tr>
+          <td>${esc(i.name)}${i.variant ? " (" + esc(i.variant) + ")" : ""}</td>
+          <td>${i.qty}</td><td>${money(i.price)}</td><td>${money(i.price * i.qty)}</td></tr>`).join("")}
+        </tbody>
+      </table>
+      <div class="invoice-totals">
+        <div><span>Subtotal</span><span>${money(b.subtotal)}</span></div>
+        <div><span>CGST (2.5%)</span><span>${money(b.cgst)}</span></div>
+        <div><span>SGST (2.5%)</span><span>${money(b.sgst)}</span></div>
+        <div class="invoice-grand"><span>Grand Total (incl. GST)</span><span>${money(b.grandTotal)}</span></div>
+      </div>
+      <p class="invoice-pay">Payment: ${esc(order.paymentMethod)} — ${esc(order.paymentStatus)}</p>
+      <p class="invoice-thanks">Thank you for dining with us! 🙏 Please visit again.</p>
+    </div>`;
+  }
+
   /* ---------------- Settings ---------------- */
   const DEFAULT_SETTINGS = {
     adminEmail: (typeof DEFAULT_ADMIN_EMAIL !== "undefined" ? DEFAULT_ADMIN_EMAIL : "pvtdivyansh9@gmail.com"),
@@ -134,6 +233,7 @@
   let lastOrder = null;
   let feedbackRating = 0;
   let adminAuthed = false;
+  let adminOrdersById = {};
 
   /* ---------------- Menu rendering ---------------- */
   const NONVEG_WORD = /chicken|mutton|fish|egg/i;
@@ -540,10 +640,12 @@
         </div>
         <span class="cart-line-total">${inr(l.price * l.qty)}</span>
       </div>`).join("");
+    const totals = gstBreakdown(cartTotal());
     foot.innerHTML = `
-      <div class="cart-total-row"><span>Subtotal</span><span>${inr(cartTotal())}</span></div>
-      <p class="cart-tax-note">Taxes extra as applicable, payable at the restaurant.</p>
-      <button class="btn btn-gold btn-block" id="checkoutBtn">Proceed to Checkout · ${inr(cartTotal())}</button>`;
+      <div class="cart-total-row"><span>Subtotal</span><span>${money(totals.subtotal)}</span></div>
+      <div class="cart-total-row cart-total-row--tax"><span>GST (5%)</span><span>${money(totals.gst)}</span></div>
+      <div class="cart-total-row cart-total-row--grand"><span>Total (incl. GST)</span><span>${money(totals.grandTotal)}</span></div>
+      <button class="btn btn-gold btn-block" id="checkoutBtn">Proceed to Checkout · ${money(totals.grandTotal)}</button>`;
     $("#checkoutBtn").addEventListener("click", openCheckout);
   }
 
@@ -565,21 +667,33 @@
     location.hash = "#checkout";
   }
   function renderCheckout() {
+    const totals = gstBreakdown(cartTotal());
     $("#checkoutSummary").innerHTML =
-      cart.map((l) => `<div class="checkout-line"><span>${esc(l.name)}${l.variant ? " (" + esc(l.variant) + ")" : ""} × ${l.qty}</span><span>${inr(l.price * l.qty)}</span></div>`).join("") +
-      `<div class="checkout-total"><span>Total</span><span>${inr(cartTotal())}</span></div>`;
+      cart.map((l) => `<div class="checkout-line"><span>${esc(l.name)}${l.variant ? " (" + esc(l.variant) + ")" : ""} × ${l.qty}</span><span>${money(l.price * l.qty)}</span></div>`).join("") +
+      `<div class="checkout-line checkout-line--sub"><span>Subtotal</span><span>${money(totals.subtotal)}</span></div>
+       <div class="checkout-line checkout-line--tax"><span>CGST (2.5%)</span><span>${money(totals.cgst)}</span></div>
+       <div class="checkout-line checkout-line--tax"><span>SGST (2.5%)</span><span>${money(totals.sgst)}</span></div>
+       <div class="checkout-total"><span>Grand Total (incl. GST)</span><span>${money(totals.grandTotal)}</span></div>`;
+    $("#placeOrderBtn").textContent = "Place Order · " + money(totals.grandTotal);
     $("#payOnlineOption").hidden = !settings.razorpayKeyId;
     $("#checkoutError").hidden = true;
   }
 
   async function placeOrder(formData) {
+    const totals = gstBreakdown(cartTotal());
     const order = {
+      billNo: makeBillNo(),
       customerName: formData.name,
       phone: formData.phone,
       orderType: formData.orderType,
       notes: formData.notes || "",
       items: cart.map((l) => ({ name: l.name, variant: l.variant, price: l.price, qty: l.qty })),
-      total: cartTotal(),
+      subtotal: totals.subtotal,
+      cgst: totals.cgst,
+      sgst: totals.sgst,
+      gst: totals.gst,
+      grandTotal: totals.grandTotal,
+      total: totals.grandTotal,
       paymentMethod: formData.payment,
       paymentStatus: "Pending",
       razorpayPaymentId: "",
@@ -606,7 +720,7 @@
       }
       const rzp = new Razorpay({
         key: settings.razorpayKeyId,
-        amount: Math.round(order.total * 100),
+        amount: Math.round((order.grandTotal || order.total) * 100),
         currency: "INR",
         name: "USA Gardens In Town",
         description: "Restaurant & Bar order",
@@ -622,18 +736,216 @@
 
   function showOrderSuccess(order) {
     location.hash = "#home";
+    const bill = encodeURIComponent(billText(order));
     $("#successBody").innerHTML = `
       <div class="order-success-icon">🎉</div>
       <h3>Order Received!</h3>
-      <p>Thank you, ${esc(order.customerName)}. Your ${esc(order.orderType.toLowerCase())} order of
-      <strong>${inr(order.total)}</strong> is confirmed.</p>
-      <p class="form-note">Order ID: ${esc(String(order.id).slice(-8).toUpperCase())} ·
-      ${esc(order.paymentMethod)}${order.razorpayPaymentId ? " · Payment ID " + esc(order.razorpayPaymentId) : ""}<br>
-      We may call/WhatsApp you on ${esc(order.phone)} to confirm.</p>`;
+      <p>Thank you, ${esc(order.customerName)}. Your ${esc(order.orderType.toLowerCase())} order is confirmed.
+      Bill No: <strong>${esc(order.billNo || "")}</strong></p>
+      ${invoiceHTML(order)}
+      <div class="invoice-actions">
+        <a class="btn btn-wa-solid" target="_blank" rel="noopener"
+           href="https://wa.me/${RESTAURANT.whatsapp}?text=${encodeURIComponent("Hi USA Gardens In Town, here is my bill — please confirm my order:\n\n" + billText(order))}">Get Bill on WhatsApp</a>
+        <a class="btn btn-outline-gold btn-outline-gold--adaptive" target="_blank" rel="noopener"
+           href="https://wa.me/?text=${bill}">Share Bill</a>
+        <button type="button" class="btn btn-outline-gold btn-outline-gold--adaptive" id="printInvoice">Print / Save PDF</button>
+        <button type="button" class="btn btn-outline-gold btn-outline-gold--adaptive" id="downloadInvoice">Download Bill</button>
+      </div>
+      <p class="form-note">We may call/WhatsApp you on ${esc(order.phone)} to confirm.</p>`;
+    $("#printInvoice").addEventListener("click", () => printBill(order, false));
+    $("#downloadInvoice").addEventListener("click", () => {
+      const blob = new Blob([billText(order).replace(/\*/g, "")], { type: "text/plain;charset=utf-8" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "USA-Gardens-Bill-" + (order.billNo || "order") + ".txt";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    });
     feedbackRating = 0;
+    reviewSeed = 0;
+    reviewEdited = false;
+    selectedKeywords.clear();
     paintStars();
+    renderReviewChips();
     $("#feedbackForm").reset();
+    $("#reviewText").value = "";
+    updateReviewUI();
     $("#successModal").hidden = false;
+    $("#successModal .modal").scrollTop = 0;
+  }
+
+  function printBill(order, kot) {
+    let area = $("#printArea");
+    if (!area) {
+      area = document.createElement("div");
+      area.id = "printArea";
+      document.body.appendChild(area);
+    }
+    const b = gstBreakdown(order.subtotal != null ? order.subtotal
+      : (order.items || []).reduce((s, i) => s + i.price * i.qty, 0));
+    const when = new Date(order.createdAt || Date.now()).toLocaleString("en-IN",
+      { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
+    const itemRows = (order.items || []).map((i) => kot
+      ? `<tr><td>${esc(i.name)}${i.variant ? " (" + esc(i.variant) + ")" : ""}</td><td class="r"><strong>x ${i.qty}</strong></td></tr>`
+      : `<tr><td>${esc(i.name)}${i.variant ? " (" + esc(i.variant) + ")" : ""}<br><small>${i.qty} x ${money(i.price)}</small></td><td class="r">${money(i.price * i.qty)}</td></tr>`
+    ).join("");
+    area.innerHTML = `
+      <div class="thermal">
+        <div class="t-center t-brand">USA Gardens In Town</div>
+        <div class="t-center">Restaurant &amp; Bar, Ambala City</div>
+        ${kot ? "" : `<div class="t-center t-small">${esc(RESTAURANT.address)}<br>Phone: ${esc(RESTAURANT.phoneDisplay)}</div>`}
+        <div class="t-rule"></div>
+        <div class="t-center t-title">${kot ? "KOT — Kitchen Order" : "TAX INVOICE / BILL"}</div>
+        <div class="t-meta">
+          <div>Bill No: <strong>${esc(order.billNo || "—")}</strong></div>
+          <div>${esc(when)}</div>
+          <div>${esc(order.orderType || "")}</div>
+          <div>${esc(order.customerName || "")} · ${esc(order.phone || "")}</div>
+        </div>
+        <div class="t-rule"></div>
+        <table class="t-table"><tbody>${itemRows}</tbody></table>
+        ${order.notes ? `<div class="t-rule"></div><div><strong>Note:</strong> ${esc(order.notes)}</div>` : ""}
+        ${kot ? "" : `
+        <div class="t-rule"></div>
+        <table class="t-table t-totals"><tbody>
+          <tr><td>Subtotal</td><td class="r">${money(b.subtotal)}</td></tr>
+          <tr><td>CGST (2.5%)</td><td class="r">${money(b.cgst)}</td></tr>
+          <tr><td>SGST (2.5%)</td><td class="r">${money(b.sgst)}</td></tr>
+          <tr class="t-grand"><td>GRAND TOTAL</td><td class="r">${money(b.grandTotal)}</td></tr>
+        </tbody></table>
+        <div class="t-rule"></div>
+        <div>Payment: ${esc(order.paymentMethod || "")} — ${esc(order.paymentStatus || "")}</div>`}
+        <div class="t-rule"></div>
+        <div class="t-center">${kot ? "— Kitchen copy —" : "Thank you! Visit again 🙏"}</div>
+      </div>`;
+    document.body.classList.add("printing-bill");
+    window.print();
+    setTimeout(() => document.body.classList.remove("printing-bill"), 600);
+  }
+
+  /* ---------------- Review generation (client-side templates) ---------------- */
+  const REVIEW_KEYWORDS = [
+    { id: "tasty", label: "Tasty food", phrases: ["the food was absolutely delicious", "every bite was full of flavour", "the taste was spot on"] },
+    { id: "ambience", label: "Great ambience", phrases: ["the ambience is lovely and relaxing", "beautiful interiors and a great vibe", "the place has a warm, royal feel"] },
+    { id: "quick", label: "Quick service", phrases: ["service was quick and smooth", "our order came without any long wait", "everything was served promptly"] },
+    { id: "staff", label: "Polite staff", phrases: ["the staff is polite and courteous", "everyone there treats you like family", "the team was warm and helpful throughout"] },
+    { id: "value", label: "Value for money", phrases: ["great value for money", "totally worth every rupee", "good quantity and quality for the price"] },
+    { id: "family", label: "Family friendly", phrases: ["perfect for a family outing", "a great spot to come with family", "comfortable seating for the whole family"] },
+    { id: "bar", label: "Great bar", phrases: ["the bar has a great selection of drinks", "loved the bar and lounge vibe", "drinks were well made and reasonably priced"] },
+    { id: "clean", label: "Clean & hygienic", phrases: ["the place is clean and hygienic", "neat, clean and well maintained", "hygiene is clearly taken seriously here"] },
+    { id: "visit", label: "Must visit", phrases: ["a must-visit place in Ambala", "highly recommended if you are in Ambala City", "one of the best places to eat in Ambala"] }
+  ];
+  const selectedKeywords = new Set();
+  let reviewSeed = 0;
+  let reviewEdited = false;
+  const pick = (arr, seed) => arr[Math.abs(seed) % arr.length];
+
+  function dishNames(order) {
+    if (!order || !order.items) return [];
+    return [...new Set(order.items.map((i) => i.name))].slice(0, 3);
+  }
+  function joinList(list) {
+    if (list.length <= 1) return list[0] || "";
+    return list.slice(0, -1).join(", ") + " and " + list[list.length - 1];
+  }
+  function generateReview() {
+    const rating = feedbackRating || 5;
+    const dishes = dishNames(lastOrder);
+    const seed = reviewSeed;
+    const stars = "⭐".repeat(rating);
+    if (rating <= 2) {
+      const lows = [
+        "Honest feedback for USA Gardens In Town: my experience this time was not up to the mark" +
+          (dishes.length ? " with the " + joinList(dishes) : "") +
+          ". I hope the team looks into it, because the place has potential. Sharing this directly with the restaurant so they can improve.",
+        "Visited USA Gardens In Town and felt things could be better" +
+          (dishes.length ? ", especially the " + dishes[0] : "") +
+          ". Service and consistency need attention. Would love to give it another try once it improves."
+      ];
+      return pick(lows, seed);
+    }
+    const clauses = REVIEW_KEYWORDS
+      .filter((k) => selectedKeywords.has(k.id))
+      .map((k, i) => pick(k.phrases, seed + i * 3));
+    const dishClause = dishes.length
+      ? pick([
+          "Loved the " + joinList(dishes) + " — easily the best in the restaurant!",
+          "The " + dishes[0] + " was the star of our meal, a must-try here.",
+          "We ordered the " + joinList(dishes) + " and everything was fresh and tasty.",
+          "Special mention for the " + dishes[0] + ", it was outstanding."
+        ], seed + 1)
+      : "";
+    const openers5 = [
+      "Amazing experience at USA Gardens In Town!",
+      "Had a wonderful time at USA Gardens In Town, Ambala.",
+      "One of our best dining experiences in Ambala!",
+      "Truly impressed with USA Gardens In Town."
+    ];
+    const openers4 = [
+      "Really good experience at USA Gardens In Town.",
+      "Enjoyed our visit to USA Gardens In Town, Ambala.",
+      "A very pleasant meal at USA Gardens In Town."
+    ];
+    const openers3 = [
+      "Decent experience at USA Gardens In Town.",
+      "Visited USA Gardens In Town, Ambala — overall it was okay with some good moments."
+    ];
+    const closers = [
+      "Will definitely come back again!",
+      "Highly recommended. " + stars,
+      "Keep it up, team USA Gardens! " + stars,
+      "Looking forward to our next visit. " + stars
+    ];
+    const opener = pick(rating >= 5 ? openers5 : rating === 4 ? openers4 : openers3, seed);
+    const middle = [];
+    if (dishClause && (selectedKeywords.has("dish") || !clauses.length)) middle.push(dishClause);
+    if (clauses.length) {
+      const cap = clauses.map((c) => c.charAt(0).toUpperCase() + c.slice(1));
+      middle.push(cap.join(". ") + ".");
+    }
+    if (!middle.length) middle.push("Good food, good service and a nice place to spend time with family.");
+    return [opener, ...middle, rating >= 4 ? pick(closers, seed + 2) : ""].filter(Boolean).join(" ");
+  }
+  function renderReviewChips() {
+    const wrap = $("#reviewChips");
+    if (!wrap) return;
+    const dishes = dishNames(lastOrder);
+    const dishChip = dishes.length
+      ? [{ id: "dish", label: "Best " + dishes[0].toLowerCase(), dish: true }]
+      : [];
+    wrap.innerHTML = [...dishChip, ...REVIEW_KEYWORDS].map((k) =>
+      `<button type="button" class="review-chip${selectedKeywords.has(k.id) ? " selected" : ""}" data-keyword="${k.id}">${esc(k.label)}</button>`
+    ).join("");
+    $$(".review-chip", wrap).forEach((chip) => {
+      chip.addEventListener("click", () => {
+        const id = chip.dataset.keyword;
+        if (selectedKeywords.has(id)) selectedKeywords.delete(id);
+        else selectedKeywords.add(id);
+        chip.classList.toggle("selected");
+        if (!reviewEdited) $("#reviewText").value = generateReview();
+      });
+    });
+  }
+  function updateReviewUI() {
+    const low = feedbackRating > 0 && feedbackRating <= 2;
+    const box = $("#googleReviewBox");
+    if (box) box.hidden = low;
+    const note = $("#googleReviewNote");
+    if (note) note.textContent = low
+      ? "Sorry we missed the mark — please send this to us directly so we can fix it."
+      : "We'll copy your review text — just paste it on Google and tap Post.";
+    const submit = $("#submitFeedbackBtn");
+    if (submit) submit.textContent = low ? "Send Feedback to Restaurant" : "Submit Feedback to Restaurant";
+  }
+  async function copyText(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch (e) {
+      const ta = $("#reviewText");
+      ta.focus(); ta.select();
+      try { return document.execCommand("copy"); } catch (err) { return false; }
+    }
   }
 
   /* ---------------- Feedback ---------------- */
@@ -701,20 +1013,27 @@
       <div class="stat-card"><strong>${bookings.length}</strong><span>Table bookings</span></div>
       <div class="stat-card"><strong>${avg} ★</strong><span>Avg. feedback (${feedback.length})</span></div>`;
 
+    adminOrdersById = {};
+    orders.forEach((o) => { adminOrdersById[o.id] = o; });
     $("#adminTab-orders").innerHTML = orders.length ? orders.map((o) => `
       <article class="admin-record">
         <div class="admin-record-head">
-          <strong>${esc(o.customerName)} · ${inr(o.total)}</strong>
+          <strong>${esc(o.customerName)} · ${money(o.grandTotal != null ? o.grandTotal : o.total)}</strong>
           <span class="status-pill ${String(o.paymentStatus).startsWith("Paid") ? "paid" : "pending"}">${esc(o.paymentStatus)}</span>
         </div>
-        <p class="meta">${fmtDate(o.createdAt)} · ${esc(o.orderType)} · ${esc(o.phone)} · ${esc(o.paymentMethod)}${o.razorpayPaymentId ? " · " + esc(o.razorpayPaymentId) : ""}</p>
-        <ul>${(o.items || []).map((i) => `<li>${esc(i.name)}${i.variant ? " (" + esc(i.variant) + ")" : ""} × ${i.qty} — ${inr(i.price * i.qty)}</li>`).join("")}</ul>
+        <p class="meta">${o.billNo ? "Bill " + esc(o.billNo) + " · " : ""}${fmtDate(o.createdAt)} · ${esc(o.orderType)} · ${esc(o.phone)} · ${esc(o.paymentMethod)}${o.razorpayPaymentId ? " · " + esc(o.razorpayPaymentId) : ""}</p>
+        <ul>${(o.items || []).map((i) => `<li>${esc(i.name)}${i.variant ? " (" + esc(i.variant) + ")" : ""} × ${i.qty} — ${money(i.price * i.qty)}</li>`).join("")}</ul>
+        ${o.subtotal != null ? `<p class="meta">Subtotal ${money(o.subtotal)} · CGST ${money(o.cgst)} · SGST ${money(o.sgst)} · <strong>Total ${money(o.grandTotal)}</strong></p>` : ""}
         ${o.notes ? `<p class="meta">Note: ${esc(o.notes)}</p>` : ""}
         <div class="admin-actions">
           <span class="status-pill">${esc(o.status || "New")}</span>
           ${o.status !== "Completed" ? `<button data-order-status="Preparing" data-id="${esc(o.id)}">Mark Preparing</button>
           <button data-order-status="Completed" data-id="${esc(o.id)}">Mark Completed</button>` : ""}
           ${!String(o.paymentStatus).startsWith("Paid") ? `<button data-order-paid="${esc(o.id)}">Mark Paid</button>` : ""}
+          <button data-print-bill="${esc(o.id)}">🖨 Print Bill</button>
+          <button data-print-kot="${esc(o.id)}">Print KOT</button>
+          <a class="btn-wa" target="_blank" rel="noopener"
+             href="https://wa.me/91${esc(o.phone)}?text=${encodeURIComponent(billText(o))}">WhatsApp Bill</a>
           <a class="btn-wa" target="_blank" rel="noopener"
              href="https://wa.me/91${esc(o.phone)}?text=${encodeURIComponent("Hello " + o.customerName + ", your USA Gardens In Town order is confirmed!")}">WhatsApp Customer</a>
         </div>
@@ -760,7 +1079,10 @@
   /* ---------------- Routing ---------------- */
   const VIEWS = ["home", "restaurant", "bar", "booking", "checkout", "admin"];
   function route() {
-    let hash = (location.hash || "#home").replace("#", "");
+    let hash = (location.hash || "").replace("#", "");
+    // Clean admin URL: /admin (Firebase SPA rewrite serves index.html there)
+    if (!hash && /\/admin\/?$/.test(location.pathname)) hash = "admin";
+    if (!hash) hash = "home";
     if (hash === "reviews" || hash === "contact") {
       showView("home");
       currentView = "home";
@@ -900,6 +1222,18 @@
         refreshAdmin(); toast("Order marked paid");
         return;
       }
+      const printBillBtn = e.target.closest("[data-print-bill]");
+      if (printBillBtn) {
+        const o = adminOrdersById[printBillBtn.dataset.printBill];
+        if (o) printBill(o, false);
+        return;
+      }
+      const printKotBtn = e.target.closest("[data-print-kot]");
+      if (printKotBtn) {
+        const o = adminOrdersById[printKotBtn.dataset.printKot];
+        if (o) printBill(o, true);
+        return;
+      }
       const bookingStatus = e.target.closest("[data-booking-status]");
       if (bookingStatus) {
         await DB.update("bookings", bookingStatus.dataset.id, { status: bookingStatus.dataset.bookingStatus });
@@ -955,7 +1289,9 @@
         err.hidden = false;
       } finally {
         btn.disabled = false;
-        btn.textContent = "Place Order";
+        btn.textContent = cart.length
+          ? "Place Order · " + money(gstBreakdown(cartTotal()).grandTotal)
+          : "Place Order";
       }
     });
 
@@ -963,7 +1299,25 @@
       b.addEventListener("click", () => {
         feedbackRating = Number(b.dataset.star);
         paintStars();
+        updateReviewUI();
+        if (!reviewEdited) $("#reviewText").value = generateReview();
       });
+    });
+    $("#reviewText").addEventListener("input", () => { reviewEdited = true; });
+    $("#regenReview").addEventListener("click", () => {
+      reviewSeed += 1;
+      reviewEdited = false;
+      $("#reviewText").value = generateReview();
+    });
+    $("#postGoogleReview").addEventListener("click", async () => {
+      if (!feedbackRating) { toast("Please tap the stars first"); return; }
+      let text = $("#reviewText").value.trim();
+      if (!text) { text = generateReview(); $("#reviewText").value = text; }
+      const copied = await copyText(text);
+      toast(copied
+        ? "Review copied — just paste it on Google ★"
+        : "Opening Google — copy your review text and paste it there");
+      window.open(GOOGLE_REVIEW_URL, "_blank", "noopener");
     });
     $("#feedbackForm").addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -976,8 +1330,16 @@
           rating: feedbackRating,
           comment: fv(e.target, "comment").value.trim()
         });
-        $("#successModal").hidden = true;
-        toast("Thank you for your feedback! ★");
+        if (feedbackRating >= 3) {
+          // Keep the modal open and push the Google step.
+          $("#googleReviewNote").textContent =
+            "Thank you! One last step — tap below, your review text will be copied, just paste it on Google.";
+          $("#postGoogleReview").scrollIntoView({ behavior: "smooth", block: "center" });
+          toast("Feedback saved! Now post it on Google ★");
+        } else {
+          $("#successModal").hidden = true;
+          toast("Thank you — we will work on it. 🙏");
+        }
       } catch (ex) {
         toast("Feedback could not be saved. Please try again.");
       }
