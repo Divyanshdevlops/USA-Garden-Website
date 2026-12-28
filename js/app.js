@@ -184,7 +184,7 @@
 
   // Selected variant per item name (first visible variant by default)
   const selectedVariant = {};
-  function itemHTML(item, menuKey) {
+  function itemHTML(item, menuKey, catId) {
     const variants = visibleVariants(item);
     const isVegShown = variants ? variants.every((v) => v.veg) : item.veg;
     let side = "";
@@ -207,7 +207,8 @@
         ${addControlHTML(item.name, "", item.price, item.veg)}
       </div>`;
     }
-    return `<article class="menu-item">
+    return `<article class="menu-item" id="item-${menuKey}-${catId}-${slugify(item.name)}">
+      <img class="menu-item-thumb" src="${itemThumb(item.name, catId)}" alt="${esc(item.name)}" loading="lazy">
       <div class="menu-item-info">
         <div class="menu-item-name">${vegMarkHTML(isVegShown)}${esc(item.name)}</div>
         ${item.desc ? `<p class="menu-item-desc">${esc(item.desc)}</p>` : ""}
@@ -250,6 +251,99 @@
       <p class="footnote footnote--on-dark">Per-person buffet pricing on enquiry — call +91 85720 10111. Taxes extra, T&amp;C apply.</p>
     </section>`;
 
+
+  /* ---------------- Item imagery (Unsplash, mapped by keyword/category) ---------------- */
+  const UIMG = (id, w) => `https://images.unsplash.com/photo-${id}?q=80&w=${w || 300}&auto=format&fit=crop`;
+  const IMG = {
+    thali: "1626777552726-4a6b54c97e46", spread: "1585937421612-70a008356fbe",
+    curryNaan: "1565557623262-b51c2513a641", butterChicken: "1631452180519-c014fe946bc7",
+    curryPan: "1596797038530-2c107229654b", paneer: "1567188040759-fb8a883dc6d8",
+    biryani: "1589302168068-964664d93dc0", biryaniBowl: "1563379091339-03b21ab4a4f8",
+    rice: "1512058564366-18510be2db19", noodles: "1585032226651-759b368d7246",
+    noodlesPan: "1612929633738-8fe44f7ec841", soupTomato: "1547592166-23ac45744acd",
+    soupGreen: "1626200419199-391ae4be7a41", salad: "1512621776951-a57141f2eefd",
+    saladBowl: "1546069901-ba9599a7e63c", kebab: "1603360946369-dc9bb6258143",
+    grillPlatter: "1555939594-58d7cb561ad1", samosa: "1601050690597-df0568f70950",
+    friedChicken: "1626082896492-766af4eb6501", chickenPlate: "1610057099443-fde8c4d50f91",
+    fish: "1580476262798-bddd9f4b7369", salmon: "1519708227418-c8fd9a32b7a2",
+    meatBoard: "1544025162-d76694265947", buns: "1606491956689-2ea866880c84",
+    southLeaf: "1625398407796-82650a8c135f", idli: "1589301760014-d929f3979dbc",
+    pasta: "1621996346565-e3dbc646d9a9", pizza: "1565299624946-b28f40a0ae38",
+    burger: "1571091718767-18b5b1457add", gulabJamun: "1666190092159-3171cf0fbb12",
+    brownie: "1551024506-0bccd828d307", cake: "1565958011703-44f9829ba187",
+    dessertCups: "1488477181946-6428a0291777", sundae: "1563805042-7684c019e1cb",
+    coffee: "1495474472287-4d71bcdd2085", coffeeCup: "1610632380989-680fe40816c6",
+    shake: "1572490122747-3968b75cc699", shakeDark: "1577805947697-89e18249d767",
+    juice: "1613478223719-2ab802602423", smoothie: "1553530666-ba11a7da3888",
+    mojito: "1551538827-9c037cb4f32a", mojitoGlass: "1513558161293-cdaf765ed2fd",
+    cocktail: "1536935338788-846bb9981813", cocktailsTrio: "1551024709-8f23befc6f87",
+    martini: "1544145945-f90425340c7e", pinkCocktail: "1556855810-ac404aa91e85",
+    orangeMartini: "1587223962930-cb7f31384c19", whiskyPour: "1470337458703-46ad1756a187",
+    whiskyBottle: "1569529465841-dfecdab7503b", oldFashioned: "1514362545857-3bc16c4c7d1b",
+    icedTea: "1556679343-c7306c1976bc", ginTonic: "1546171753-97d7676e4602",
+    beerDraught: "1535958636474-b021ee887b13", beerMug: "1608270586620-248524c67de9",
+    beerFoam: "1571613316887-6f8d5cbf7ef7", beerToast: "1575037614876-c38a4d44f5b8",
+    wineToast: "1510812431401-41d2bd2722f3", wineVineyard: "1506377247377-2a5b3b417ebb",
+    chaat: "1610192244261-3f33de3f55e4"
+  };
+  // Ordered keyword rules: first match wins. [regex, imageKey]
+  const IMG_RULES = [
+    [/gulab jamun|kunafa|rasmalai|shahi tukda|gajrela|halwa|kulfi/, "gulabJamun"],
+    [/brownie/, "brownie"], [/ice cream/, "sundae"],
+    [/biryani/, "biryani"], [/pulao|jeera rice|steamed rice|fried rice/, "rice"],
+    [/noodles|talumein/, "noodles"], [/pasta/, "pasta"], [/pizza/, "pizza"],
+    [/burger|sandwich/, "burger"], [/dosa|uttapam|vada/, "southLeaf"], [/idli/, "idli"],
+    [/paneer tikka|paneer.*dry|chilli paneer/, "paneer"], [/paneer/, "butterChicken"],
+    [/butter chicken|chicken lababdar|chicken tikka masala/, "butterChicken"],
+    [/fish/, "fish"], [/egg/, "biryaniBowl"],
+    [/seekh kebab|kebab|chaap tikka|tikka/, "kebab"],
+    [/tandoori platter|platter/, "grillPlatter"],
+    [/wings|lollipop|crispy chicken|fried/, "friedChicken"],
+    [/spring roll|samosa|papad|fries|cheese finger|kurkura|sholay|rolls/, "samosa"],
+    [/soup/, "soupTomato"], [/salad|raita/, "salad"],
+    [/naan|roti|paratha|kulcha|bread/, "buns"],
+    [/dal|rajma|chole|kofta|korma|handi|masala|curry|rogan|keema|bharta|aloo|gobi|bhindi|mix veg|kolhapuri|navratan|diwani|mushroom|soya|palak|matar/, "curryPan"],
+    [/chicken|mutton|murgh/, "chickenPlate"],
+    [/manchurian|schezwan|hot garlic|chilli|honey|crispy corn|baby corn|cauliflower|potato/, "chaat"],
+    [/combo|buffet|family/, "thali"],
+    [/mojito|shikanji|lime|anaar|jamun|achar|colada|picante|punch|mocktail/, "mojito"],
+    [/iced tea/, "icedTea"], [/cold coffee/, "shakeDark"],
+    [/shake/, "shake"], [/juice|colada/, "juice"], [/smoothie/, "smoothie"],
+    [/coffee/, "coffee"], [/tea|milk/, "coffeeCup"],
+    [/cola|cold drink|aerated|red bull|tonic|ginger ale|soda|water|ice bucket/, "mojitoGlass"],
+    [/liit|l\.i\.i\.t/, "mojito"], [/margarita|cosmopolitan|kamikaze/, "pinkCocktail"],
+    [/old fashioned|whiskey sour|whisky sour/, "oldFashioned"],
+    [/bloody mary|screwdriver|cuba libre|sangria/, "cocktailsTrio"],
+    [/shot|jäger|jager|b-52/, "orangeMartini"],
+    [/wine|rosé|rose/, "wineToast"],
+    [/beer|draught|kingfisher|heineken|budweiser|corona|bira|tuborg|carlsberg|hoegaarden/, "beerMug"],
+    [/gin|bombay|tanqueray|gordon|beefeater|greater than/, "ginTonic"],
+    [/vodka|absolut|grey goose|smirnoff|magic moments|ketel|belvedere|xclamation/, "martini"],
+    [/tequila|cuervo|camino|don julio/, "orangeMartini"],
+    [/rum|bacardi|old monk|captain morgan|havana/, "oldFashioned"],
+    [/hennessy|martell|remy|brandy|baileys|kahlua|cointreau|sambuca|triple sec|jagermeister/, "whiskyPour"],
+    [/whisky|whiskey|single malt|glen|singleton|talisker|macallan|chivas|johnnie|jw |black dog|teacher|jameson|jack daniel|jim beam|blender|royal stag|signature|antiquity|100 pipers|ballantine|indri|khamba|black & white|dewar|agori|whistler|royal salute/, "whiskyBottle"],
+    [/cocktail/, "cocktail"]
+  ];
+  const CAT_IMG = {
+    combos: "thali", buffet: "spread", soups: "soupGreen", salads: "saladBowl",
+    "veg-starters": "paneer", "nonveg-starters": "kebab", "veg-main": "curryNaan",
+    "nonveg-main": "butterChicken", chinese: "noodlesPan", biryani: "biryaniBowl",
+    breads: "buns", "south-continental": "southLeaf", mocktails: "cocktailsTrio",
+    desserts: "cake", "special-deals": "cocktail", khamba: "whiskyPour",
+    "single-malts": "whiskyPour", "rare-whisky": "whiskyBottle",
+    "deluxe-whisky": "whiskyBottle", "regular-whisky": "oldFashioned",
+    "vodka-gin": "ginTonic", "rum-tequila": "orangeMartini", wines: "wineVineyard",
+    beer: "beerDraught", cocktails: "cocktail"
+  };
+  function itemImageKey(name, catId) {
+    const n = name.toLowerCase();
+    for (const [re, key] of IMG_RULES) if (re.test(n)) return key;
+    return CAT_IMG[catId] || "spread";
+  }
+  function itemThumb(name, catId, w) { return UIMG(IMG[itemImageKey(name, catId)], w); }
+  const slugify = (t) => t.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
   const menuState = { restaurant: { query: "" }, bar: { query: "" } };
   let spyObserver = null;
 
@@ -274,7 +368,7 @@
         <h3>${esc(cat.title)}</h3>
         <div class="gold-rule" aria-hidden="true"><span></span></div>
         ${cat.note ? `<span class="cat-note">${esc(cat.note)}</span>` : ""}
-        <div class="menu-items">${items.map((it) => itemHTML(it, menuKey)).join("")}</div>
+        <div class="menu-items">${items.map((it) => itemHTML(it, menuKey, cat.id)).join("")}</div>
       </section>`;
     });
     let html = cards ? `<div class="menu-grid">${cards}</div>` : "";
@@ -316,25 +410,84 @@
     }
   }
 
+
+  /* ---------------- Search suggestions ---------------- */
+  function searchSuggestions(menuKey, rawQuery) {
+    const q = rawQuery.trim().toLowerCase();
+    if (!q) return [];
+    const starts = [], contains = [];
+    MENU[menuKey].forEach((cat) => {
+      cat.items.map(normalizeItem).forEach((it) => {
+        if (vegOnly && !it.veg && !visibleVariants(it)?.length) return;
+        const name = it.name.toLowerCase();
+        const hit = { item: it, catId: cat.id, catTitle: cat.title };
+        if (name.startsWith(q) || name.split(/[^a-z0-9]+/).some((w) => w.startsWith(q))) starts.push(hit);
+        else if (name.includes(q) || it.desc.toLowerCase().includes(q)) contains.push(hit);
+      });
+    });
+    return starts.concat(contains).slice(0, 8);
+  }
+  function suggestionPrice(it) {
+    if (it.variants?.length) return inr(Math.min(...it.variants.map((v) => v.price))) + "+";
+    return it.price === null ? "Ask server" : inr(it.price);
+  }
+  function renderSuggestions(menuKey) {
+    const box = $("#" + menuKey + "Suggest");
+    const input = $("#" + menuKey + "Search");
+    const hits = searchSuggestions(menuKey, input.value);
+    if (!input.value.trim()) { box.hidden = true; box.innerHTML = ""; return; }
+    box.innerHTML = hits.length ? hits.map((h, i) => `
+      <button type="button" class="search-suggest-item${i === 0 ? " active" : ""}" data-suggest="${menuKey}" data-cat="${h.catId}" data-name="${esc(h.item.name)}">
+        <img src="${itemThumb(h.item.name, h.catId, 200)}" alt="" loading="lazy">
+        <span class="search-suggest-main">
+          <span class="search-suggest-name">${vegMarkHTML(h.item.veg)}${esc(h.item.name)}</span>
+          <span class="search-suggest-cat">${esc(h.catTitle)}</span>
+        </span>
+        <span class="search-suggest-price">${suggestionPrice(h.item)}</span>
+      </button>`).join("")
+      : `<div class="search-suggest-empty">No matches for “${esc(input.value.trim())}”</div>`;
+    box.hidden = false;
+  }
+  function hideSuggestions(menuKey) {
+    const box = $("#" + menuKey + "Suggest");
+    if (box) { box.hidden = true; }
+  }
+  function jumpToItem(menuKey, catId, name) {
+    const input = $("#" + menuKey + "Search");
+    input.value = ""; menuState[menuKey].query = "";
+    hideSuggestions(menuKey);
+    renderMenu(menuKey);
+    requestAnimationFrame(() => {
+      const el = document.getElementById(`item-${menuKey}-${catId}-${slugify(name)}`);
+      if (!el) { scrollToCategory(menuKey, catId); return; }
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      el.classList.add("menu-item--highlight");
+      setTimeout(() => el.classList.remove("menu-item--highlight"), 2200);
+    });
+  }
+
   /* ---------------- House favourites (home) ---------------- */
   const SIGNATURES = [
-    { name: "Family Combo (Veg, serves 4)", label: "Family Combo Veg", price: 1199, veg: 1, desc: "Assorted starters, two mains, dal, rice/biryani, breads, dessert & soft drinks — a feast for four." },
-    { name: "Family Combo (Non-Veg, serves 4)", label: "Family Combo Non-Veg", price: 1499, veg: 0, desc: "Assorted starters, two mains, dal, rice/biryani, breads, dessert & soft drinks — a feast for four." },
-    { name: "Grub-Shub LIIT + Snacks", label: "Grub-Shub LIIT + Snacks", price: 599, veg: 1, desc: "A 500 ml L.I.I.T. (Classic / Cranberry / Masala / Spicy Jamun) with spring rolls, fries, onion rings or crackling corn." },
-    { name: "Paneer Tikka", label: "Paneer Tikka", price: 285, veg: 1, desc: "Charred cottage cheese — Classic, Malai, Hariyali or Achari, straight from the tandoor." },
-    { name: "Butter Chicken", label: "Butter Chicken", price: 365, veg: 0, desc: "Old-Delhi style chicken in a silky tomato-makhani gravy. The house legend." },
-    { name: "Kunafa Gulab Jamun", label: "Kunafa Gulab Jamun", price: 195, veg: 1, desc: "Warm gulab jamun wrapped in crisp kunafa — the sweet ending Ambala talks about." }
+    { name: "Family Combo (Veg, serves 4)", label: "Family Combo Veg", img: "https://images.unsplash.com/photo-1626777552726-4a6b54c97e46?q=80&w=800&auto=format&fit=crop", alt: "Vegetarian Indian thali with curries, rice and breads", price: 1199, veg: 1, desc: "Assorted starters, two mains, dal, rice/biryani, breads, dessert & soft drinks — a feast for four." },
+    { name: "Family Combo (Non-Veg, serves 4)", label: "Family Combo Non-Veg", img: "https://images.unsplash.com/photo-1585937421612-70a008356fbe?q=80&w=800&auto=format&fit=crop", alt: "Indian curries and rice spread", price: 1499, veg: 0, desc: "Assorted starters, two mains, dal, rice/biryani, breads, dessert & soft drinks — a feast for four." },
+    { name: "Grub-Shub LIIT + Snacks", label: "Grub-Shub LIIT + Snacks", img: "https://images.unsplash.com/photo-1551538827-9c037cb4f32a?q=80&w=800&auto=format&fit=crop", alt: "Tall LIIT cocktail being poured over ice and mint", price: 599, veg: 1, desc: "A 500 ml L.I.I.T. (Classic / Cranberry / Masala / Spicy Jamun) with spring rolls, fries, onion rings or crackling corn." },
+    { name: "Paneer Tikka", label: "Paneer Tikka", img: "https://images.unsplash.com/photo-1567188040759-fb8a883dc6d8?q=80&w=800&auto=format&fit=crop", alt: "Charred paneer tikka on a sizzler plate", price: 285, veg: 1, desc: "Charred cottage cheese — Classic, Malai, Hariyali or Achari, straight from the tandoor." },
+    { name: "Butter Chicken", label: "Butter Chicken", img: "https://images.unsplash.com/photo-1631452180519-c014fe946bc7?q=80&w=800&auto=format&fit=crop", alt: "Butter chicken curry in a copper bowl with rice", price: 365, veg: 0, desc: "Old-Delhi style chicken in a silky tomato-makhani gravy. The house legend." },
+    { name: "Kunafa Gulab Jamun", label: "Kunafa Gulab Jamun", img: "https://images.unsplash.com/photo-1666190092159-3171cf0fbb12?q=80&w=800&auto=format&fit=crop", alt: "Golden gulab jamun dessert", price: 195, veg: 1, desc: "Warm gulab jamun wrapped in crisp kunafa — the sweet ending Ambala talks about." }
   ];
   function renderSignatures() {
     const grid = $("#signatureGrid");
     const list = vegOnly ? SIGNATURES.filter((s) => s.veg) : SIGNATURES;
     grid.innerHTML = list.map((s) => `
       <article class="fav-card">
-        <h3>${vegMarkHTML(!!s.veg)}${esc(s.label)}</h3>
-        <p>${esc(s.desc)}</p>
-        <div class="fav-foot">
-          <span class="price">${inr(s.price)}</span>
-          ${addControlHTML(s.name, "", s.price, !!s.veg)}
+        <div class="fav-media"><img src="${s.img}" alt="${esc(s.alt)}" loading="lazy"></div>
+        <div class="fav-body">
+          <h3>${vegMarkHTML(!!s.veg)}${esc(s.label)}</h3>
+          <p>${esc(s.desc)}</p>
+          <div class="fav-foot">
+            <span class="price">${inr(s.price)}</span>
+            ${addControlHTML(s.name, "", s.price, !!s.veg)}
+          </div>
         </div>
       </article>`).join("");
   }
@@ -654,13 +807,41 @@
     });
 
     ["restaurant", "bar"].forEach((menuKey) => {
-      $("#" + menuKey + "Search").addEventListener("input", (e) => {
+      const input = $("#" + menuKey + "Search");
+      input.addEventListener("input", (e) => {
         menuState[menuKey].query = e.target.value;
         renderMenu(menuKey);
+        renderSuggestions(menuKey);
+      });
+      input.addEventListener("focus", () => renderSuggestions(menuKey));
+      input.addEventListener("keydown", (e) => {
+        const box = $("#" + menuKey + "Suggest");
+        const items = $$(".search-suggest-item", box);
+        if (e.key === "Escape") { hideSuggestions(menuKey); return; }
+        if (!items.length || box.hidden) return;
+        let idx = items.findIndex((el) => el.classList.contains("active"));
+        if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+          e.preventDefault();
+          idx = e.key === "ArrowDown" ? Math.min(idx + 1, items.length - 1) : Math.max(idx - 1, 0);
+          items.forEach((el, i) => el.classList.toggle("active", i === idx));
+          items[idx].scrollIntoView({ block: "nearest" });
+        } else if (e.key === "Enter") {
+          e.preventDefault();
+          const el = items[Math.max(idx, 0)];
+          jumpToItem(menuKey, el.dataset.cat, el.dataset.name);
+        }
+      });
+      document.addEventListener("click", (e) => {
+        if (!e.target.closest(".search-wrap")) hideSuggestions(menuKey);
       });
     });
 
     document.addEventListener("click", async (e) => {
+      const suggest = e.target.closest("[data-suggest]");
+      if (suggest) {
+        jumpToItem(suggest.dataset.suggest, suggest.dataset.cat, suggest.dataset.name);
+        return;
+      }
       const chip = e.target.closest("[data-chip]");
       if (chip) {
         const [menuKey, catId] = chip.dataset.chip.split(":");

@@ -112,6 +112,34 @@
       </div>
     </section>
 
+
+    <!-- From the bar -->
+    <section class="section section--tight-top">
+      <div class="container">
+        <p class="kicker kicker--center">The Bar &amp; Lounge</p>
+        <h2 class="section-title">From the Bar</h2>
+        <div class="gold-rule" aria-hidden="true"><span></span></div>
+        <div class="bar-strip">
+          <a class="bar-strip-card" href="#bar">
+            <img src="https://images.unsplash.com/photo-1536935338788-846bb9981813?q=80&w=800&auto=format&fit=crop" alt="Signature cocktail with citrus and mint" loading="lazy">
+            <span>Signature Cocktails</span>
+          </a>
+          <a class="bar-strip-card" href="#bar">
+            <img src="https://images.unsplash.com/photo-1470337458703-46ad1756a187?q=80&w=800&auto=format&fit=crop" alt="Whisky being poured over ice" loading="lazy">
+            <span>Single Malts &amp; Whisky</span>
+          </a>
+          <a class="bar-strip-card" href="#bar">
+            <img src="https://images.unsplash.com/photo-1535958636474-b021ee887b13?q=80&w=800&auto=format&fit=crop" alt="Draught beer being poured from the tap" loading="lazy">
+            <span>Draught Beer</span>
+          </a>
+          <a class="bar-strip-card" href="#bar">
+            <img src="https://images.unsplash.com/photo-1510812431401-41d2bd2722f3?q=80&w=800&auto=format&fit=crop" alt="Friends toasting with glasses of red wine" loading="lazy">
+            <span>Wines</span>
+          </a>
+        </div>
+      </div>
+    </section>
+
     <!-- Buffets & party halls -->
     <section class="damask-band">
       <div class="container">
@@ -243,10 +271,11 @@
     </div>
     <div class="menu-toolbar">
       <div class="container">
-        <div class="search-pill">
+        <div class="search-wrap"><div class="search-pill">
           <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-          <input type="search" id="restaurantSearch" placeholder="Search dishes… e.g. Paneer Tikka" aria-label="Search restaurant menu">
+          <input type="search" id="restaurantSearch" placeholder="Search dishes… e.g. Paneer Tikka" aria-label="Search restaurant menu" autocomplete="off">
         </div>
+        <div class="search-suggest" id="restaurantSuggest" hidden></div></div>
       </div>
       <nav class="category-bar" id="restaurantCats" aria-label="Restaurant categories"></nav>
     </div>
@@ -266,10 +295,11 @@
     </div>
     <div class="menu-toolbar">
       <div class="container">
-        <div class="search-pill">
+        <div class="search-wrap"><div class="search-pill">
           <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-          <input type="search" id="barSearch" placeholder="Search drinks… e.g. Singleton" aria-label="Search bar menu">
+          <input type="search" id="barSearch" placeholder="Search drinks… e.g. Singleton" aria-label="Search bar menu" autocomplete="off">
         </div>
+        <div class="search-suggest" id="barSuggest" hidden></div></div>
       </div>
       <nav class="category-bar" id="barCats" aria-label="Bar categories"></nav>
     </div>
