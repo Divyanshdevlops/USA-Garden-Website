@@ -978,3 +978,95 @@ body.kb-open { padding-bottom: 0; }
 @media (max-width: 767px) {
   body.kb-open .cart-drawer { max-height: calc(100dvh - var(--kb-h, 0px)); }
 }
+
+/* ---------- Waiter Panel + Kitchen Dashboard (staff, big & simple) ---------- */
+.staff-wrap { max-width: 1100px; }
+.staff-pin-card { max-width: 440px; margin: 0 auto; text-align: center; }
+.staff-pin-card input {
+  display: block; width: 100%; margin: 14px 0; text-align: center;
+  font-size: 30px; letter-spacing: .45em; padding: 14px;
+  background: var(--bg); color: var(--text);
+  border: 1.5px solid var(--border); border-radius: 14px; outline: none;
+}
+.staff-pin-card input:focus { border-color: var(--accent); }
+.staff-big-btn { width: 100%; padding: 17px; font-size: 18px; border-radius: 14px; }
+.staff-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
+.staff-head h3 { font-size: 24px; }
+.staff-step-label { font-size: 17px; font-weight: 700; margin: 22px 0 12px; }
+.table-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 10px; }
+.table-btn {
+  padding: 18px 6px; font-size: 17px; font-weight: 700; border-radius: 14px;
+  border: 1.5px solid var(--border); background: var(--surface); color: var(--text);
+}
+.table-btn small { display: block; font-size: 11.5px; font-weight: 600; color: var(--accent-bright); margin-top: 3px; }
+.table-btn.selected { background: var(--maroon); border-color: var(--accent); color: var(--cream); }
+.table-btn.selected small { color: var(--accent-bright); }
+.staff-search {
+  display: block; width: 100%; padding: 16px 18px; font-size: 17px;
+  background: var(--surface); color: var(--text);
+  border: 1.5px solid var(--border); border-radius: 14px; outline: none; font-family: inherit;
+}
+.staff-search:focus { border-color: var(--accent); }
+.staff-menu-list { display: grid; gap: 8px; margin-top: 12px; max-height: 420px; overflow-y: auto; padding-right: 2px; }
+.staff-menu-item {
+  display: flex; align-items: center; gap: 12px; padding: 12px 14px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+}
+.staff-menu-item .smi-info { flex: 1; min-width: 0; }
+.staff-menu-item .smi-name { font-weight: 600; font-size: 15.5px; }
+.staff-menu-item .smi-cat { color: var(--dim); font-size: 12.5px; }
+.staff-menu-item .smi-price { font-weight: 700; color: var(--accent-bright); white-space: nowrap; }
+.staff-qty { display: inline-flex; align-items: center; gap: 4px; }
+.staff-qty button {
+  width: 42px; height: 42px; border-radius: 50%; font-size: 20px; line-height: 1;
+  border: 1.5px solid var(--border); background: var(--surface-2); color: var(--text);
+}
+.staff-qty button.plus { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 800; }
+.staff-qty strong { min-width: 28px; text-align: center; font-size: 16px; }
+.staff-cart {
+  margin-top: 22px; background: var(--surface); border: 1.5px solid var(--accent);
+  border-radius: var(--radius); padding: 20px;
+}
+.staff-cart h3 { font-size: 20px; margin-bottom: 10px; }
+.staff-cart-line { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-bottom: 1px dashed var(--border); font-size: 15.5px; }
+.staff-cart textarea {
+  display: block; width: 100%; margin: 14px 0; padding: 13px 15px; font-size: 16px;
+  background: var(--bg); color: var(--text); border: 1.5px solid var(--border);
+  border-radius: 12px; outline: none; font-family: inherit;
+}
+.staff-cart textarea:focus { border-color: var(--accent); }
+.staff-open-orders { display: grid; gap: 12px; margin-top: 12px; }
+.staff-order-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 18px;
+}
+.staff-order-card ul { list-style: none; margin: 8px 0; font-size: 16px; }
+.staff-order-card ul li { padding: 3px 0; }
+.staff-order-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.staff-order-head strong { font-size: 19px; }
+.staff-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+.staff-actions .btn { padding: 14px 24px; font-size: 16px; border-radius: 12px; flex: 1; min-width: 150px; }
+.btn-maroon { background: var(--maroon); color: var(--cream); border-color: var(--maroon); }
+.btn-green { background: #1e7a3c; color: #fff; border-color: #1e7a3c; }
+.btn-plain { background: transparent; color: var(--text); border-color: var(--border); }
+.staff-empty { text-align: center; color: var(--dim); padding: 34px 10px; font-size: 16px; }
+.staff-bill-total { font-size: 19px; font-weight: 800; color: var(--accent-bright); }
+.kitchen-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; align-items: start; }
+.kitchen-col h3 { font-size: 20px; margin-bottom: 12px; text-align: center; }
+.kitchen-card {
+  background: var(--surface); border: 2px solid var(--border);
+  border-radius: var(--radius); padding: 18px; margin-bottom: 14px;
+}
+.kitchen-card.is-new { border-color: var(--accent); }
+.kitchen-card.is-ready { border-color: #1e7a3c; }
+.kitchen-card.flash { animation: kitchen-flash 1s ease-in-out 3; }
+@keyframes kitchen-flash { 0%, 100% { box-shadow: none; } 50% { box-shadow: 0 0 0 6px rgba(201, 162, 75, .55); } }
+@media (prefers-reduced-motion: reduce) { .kitchen-card.flash { animation: none; } }
+.kitchen-card .kc-table { font-family: "Playfair Display", Georgia, serif; font-size: 26px; font-weight: 800; }
+.kitchen-card .kc-meta { color: var(--dim); font-size: 13.5px; margin: 4px 0 8px; }
+.kitchen-card ul { list-style: none; font-size: 18px; font-weight: 600; }
+.kitchen-card ul li { padding: 4px 0; border-bottom: 1px dashed var(--border); }
+.kitchen-card .kc-note { margin-top: 10px; background: rgba(201, 162, 75, .14); border: 1px solid rgba(201, 162, 75, .5); border-radius: 10px; padding: 9px 12px; font-size: 15px; }
+.kitchen-card .kc-elapsed { font-weight: 800; color: var(--accent-bright); }
+.kitchen-card .kc-elapsed.late { color: #e5735f; }
+body.kb-open .whatsapp-float { display: none; }

@@ -15,7 +15,9 @@ A luxury fine-dine website for **USA Gardens In Town Restaurant & Bar, Ambala Ci
 - 🛒 **Cart + online ordering** — checkout with name/phone, takeaway or dine-in, pay at restaurant/UPI, optional Razorpay online payment
 - ⭐ **After-order feedback** — star rating + comment on every order, with a Google Review prompt
 - 📅 **Table booking** — date/time/guests/seating with instant confirmation screen
-- 🛠️ **Admin panel** — orders (status + mark paid + WhatsApp customer), bookings (confirm/cancel + WhatsApp guest), feedback, settings (admin email, Razorpay Key ID)
+- 🛠️ **Admin panel** — orders (status + mark paid + WhatsApp customer), bookings (confirm/cancel + WhatsApp guest), feedback, settings (admin email, Razorpay Key ID, waiter/kitchen PINs)
+- 🍽️ **Waiter Panel** (`/waiter`) — PIN login, table orders, running bill with GST, print bill/KOT
+- 👨‍🍳 **Kitchen Dashboard** (`/kitchen`) — PIN login, live order queue with sound alerts, one-tap status
 - 📱 Fully responsive, mobile-first; WhatsApp float button; Instagram/Facebook links
 
 ## Tech Stack
@@ -128,3 +130,32 @@ completed/cancelled afterwards.
   bookings, feedback and settings as dated JSON. The admin panel reminds you
   monthly. (Firebase scheduled backups need the paid Blaze plan.)
 - **Admin session:** visible Log Out + auto sign-out after 30 minutes idle.
+
+## Waiter Panel & Kitchen Dashboard
+
+- **Waiter Panel** (`/waiter` or `#waiter`) — PIN entry (default `1111`,
+  change in Admin → Settings), pick Table 1–20 or Takeaway, search the full
+  menu, tap +/− for quantity, add a kitchen note, **Send to Kitchen**.
+  Running table bill shows all open orders for the table with GST total,
+  **Request Bill**, **Print Bill**, **Print KOT**, mark **Served**, and
+  **Paid — Close Table**. Waiters cannot see admin/reports/settings.
+- **Kitchen Dashboard** (`/kitchen` or `#kitchen`) — PIN entry (default
+  `2222`), live queue in three columns (New → Preparing → Ready), big cards
+  with table, items, note and elapsed time, one-tap status buttons, KOT
+  reprint, sound + flash highlight on new orders. Updates live via
+  Firestore `onSnapshot` (demo mode polls localStorage).
+- **Order status flow:** `New → Preparing → Ready → Served → Completed`
+  (`Cancelled` from admin). Online and waiter orders both appear in the
+  kitchen and in Admin → Orders with source/table shown.
+- **Privacy model:** waiter/kitchen screens read only the `kitchenOrders`
+  mirror collection (table, items, note, status, totals) — customer name
+  and phone stay in the admin-only `orders` collection and are never shown
+  to staff screens. PINs live in `settings` (public-read, needed for the
+  PIN check), so a PIN is a staff convenience gate, not full security:
+  anyone with the link + PIN can see current table orders (no personal
+  data) and change order status. Change PINs in Admin → Settings if they
+  leak, and never share the admin password with staff.
+- **Setup:** publish the updated `firestore.rules` (adds `kitchenOrders`)
+  in Firebase console → Firestore → Rules, then set real waiter/kitchen
+  PINs in Admin → Settings. Orders placed before this update have no
+  kitchen mirror and will not appear in the kitchen queue.

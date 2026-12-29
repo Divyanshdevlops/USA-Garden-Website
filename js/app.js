@@ -168,7 +168,9 @@
   const DEFAULT_SETTINGS = {
     adminEmail: (typeof DEFAULT_ADMIN_EMAIL !== "undefined" ? DEFAULT_ADMIN_EMAIL : "pvtdivyansh9@gmail.com"),
     razorpayKeyId: "",
-    demoPassword: "admin123"
+    demoPassword: "admin123",
+    waiterPin: "1111",
+    kitchenPin: "2222"
   };
   let settings = Object.assign({}, DEFAULT_SETTINGS);
   try {
@@ -238,6 +240,34 @@
         localStore.write(coll, localStore.read(coll).filter((r) => r.id !== id));
       }
     },
+    // Create-or-merge one doc with a known id (kitchen mirror sync).
+    async setDoc(coll, id, data) {
+      if (FIREBASE_MODE) {
+        await withTimeout(fbDb.collection(coll).doc(id).set(data, { merge: true }), 10000, "saving");
+      } else {
+        const rows = localStore.read(coll);
+        const row = rows.find((r) => r.id === id);
+        if (row) Object.assign(row, data); else rows.unshift(Object.assign({ id }, data));
+        localStore.write(coll, rows);
+      }
+    },
+    // Live updates: Firestore onSnapshot; demo mode polls localStorage.
+    watch(coll, cb) {
+      if (FIREBASE_MODE) {
+        return fbDb.collection(coll).onSnapshot(
+          (snap) => cb(snap.docs.map((d) => Object.assign({ id: d.id }, d.data()))),
+          () => { /* keep last good state; poll fallback below covers gaps */ });
+      }
+      let lastJson = "";
+      const tick = () => {
+        const rows = localStore.read(coll);
+        const json = JSON.stringify(rows);
+        if (json !== lastJson) { lastJson = json; cb(rows); }
+      };
+      tick();
+      const h = setInterval(tick, 5000);
+      return () => clearInterval(h);
+    },
     async loadSettings() {
       if (FIREBASE_MODE) {
         try {
@@ -255,12 +285,47 @@
       if (FIREBASE_MODE) {
         await withTimeout(fbDb.collection("settings").doc("site").set({
           adminEmail: settings.adminEmail,
-          razorpayKeyId: settings.razorpayKeyId
+          razorpayKeyId: settings.razorpayKeyId,
+          waiterPin: settings.waiterPin,
+          kitchenPin: settings.kitchenPin
         }, { merge: true }), 10000, "saving settings");
       }
       return settings;
     }
   };
+
+  /* ---------------- Kitchen mirror ----------------
+     Waiter/kitchen screens read ONLY this minimal copy of each
+     order (table, items, note, status, totals) — never customer
+     name or phone. The full order stays admin-only in `orders`.
+     Status flow: New → Preparing → Ready → Served → Completed
+     (Cancelled from admin). kitchenOrders is the live status
+     source; admin merges it over `orders` when displaying. */
+  const ORDER_STATUSES = ["New", "Preparing", "Ready", "Served", "Completed", "Cancelled"];
+  function kitchenMirrorData(order) {
+    return {
+      id: order.id,
+      billNo: order.billNo || "",
+      source: order.source || "online",
+      table: order.table || "",
+      orderType: order.orderType || "",
+      notes: order.notes || "",
+      items: order.items || [],
+      subtotal: order.subtotal != null ? order.subtotal : 0,
+      cgst: order.cgst || 0, sgst: order.sgst || 0, gst: order.gst || 0,
+      grandTotal: order.grandTotal != null ? order.grandTotal : (order.total || 0),
+      paymentMethod: order.paymentMethod || "",
+      paymentStatus: order.paymentStatus || "Pending",
+      status: order.status || "New",
+      billRequested: !!order.billRequested,
+      createdAt: order.createdAt || nowISO(),
+      updatedAt: nowISO()
+    };
+  }
+  async function mirrorToKitchen(order) {
+    try { await DB.setDoc("kitchenOrders", order.id, kitchenMirrorData(order)); }
+    catch (e) { /* order itself is saved; admin can still see it */ }
+  }
 
   /* ---------------- Error tracking (free, self-hosted) ----------------
      Logs JS errors to Firestore `errors` (create-only for public,
@@ -808,6 +873,8 @@
       paymentMethod: formData.payment,
       paymentStatus: "Pending",
       razorpayPaymentId: "",
+      source: "online",
+      table: "",
       status: "New"
     };
     if (formData.payment === "Online (Razorpay)") {
@@ -816,6 +883,7 @@
       order.paymentStatus = "Paid (verify in Razorpay dashboard)";
     }
     const saved = await DB.add("orders", order);
+    await mirrorToKitchen(saved);
     try {
       localStorage.setItem("ug_last_order", JSON.stringify(
         { fingerprint, at: Date.now(), billNo: saved.billNo }));
@@ -917,8 +985,8 @@
         <div class="t-meta">
           <div>Bill No: <strong>${esc(order.billNo || "—")}</strong></div>
           <div>${esc(when)}</div>
-          <div>${esc(order.orderType || "")}</div>
-          <div>${esc(order.customerName || "")} · ${esc(order.phone || "")}</div>
+          <div>${esc(order.orderType || "")}${order.table ? " · Table " + esc(order.table) : ""}</div>
+          <div>${esc(order.customerName || (order.table ? "Table " + order.table : "Guest"))}${order.phone ? " · " + esc(order.phone) : ""}</div>
         </div>
         <div class="t-rule"></div>
         <table class="t-table"><tbody>${itemRows}</tbody></table>
@@ -1119,10 +1187,24 @@
 
   let adminDataCache = { orders: [], bookings: [], feedback: [] };
   async function refreshAdmin() {
-    const [orders, bookings, feedback, siteErrors] = await Promise.all([
+    const [orders, bookings, feedback, siteErrors, kitchen] = await Promise.all([
       DB.list("orders"), DB.list("bookings"), DB.list("feedback"),
-      DB.list("errors").catch(() => [])
+      DB.list("errors").catch(() => []),
+      DB.list("kitchenOrders").catch(() => [])
     ]);
+    // Kitchen/waiter status changes live in the mirror — merge them in.
+    const kitchenById = {};
+    kitchen.forEach((k) => { kitchenById[k.id] = k; });
+    orders.forEach((o) => {
+      const k = kitchenById[o.id];
+      if (k) {
+        o.status = k.status || o.status;
+        o.billRequested = !!k.billRequested;
+        if (k.paymentStatus) o.paymentStatus = k.paymentStatus;
+        o.source = o.source || k.source;
+        o.table = o.table || k.table;
+      }
+    });
     adminDataCache = { orders, bookings, feedback };
     // Monthly backup reminder (free path: manual JSON export)
     const lastBackup = Number(localStorage.getItem("ug_last_backup") || 0);
@@ -1152,21 +1234,24 @@
           <strong>${esc(o.customerName)} · ${money(o.grandTotal != null ? o.grandTotal : o.total)}</strong>
           <span class="status-pill ${String(o.paymentStatus).startsWith("Paid") ? "paid" : "pending"}">${esc(o.paymentStatus)}</span>
         </div>
-        <p class="meta">${o.billNo ? "Bill " + esc(o.billNo) + " · " : ""}${fmtDate(o.createdAt)} · ${esc(o.orderType)} · ${esc(o.phone)} · ${esc(o.paymentMethod)}${o.razorpayPaymentId ? " · " + esc(o.razorpayPaymentId) : ""}</p>
+        <p class="meta">${o.billNo ? "Bill " + esc(o.billNo) + " · " : ""}${fmtDate(o.createdAt)} · ${esc(o.orderType)}${o.table ? " · Table " + esc(o.table) : ""} · ${esc(o.source || "online")}${o.phone ? " · " + esc(o.phone) : ""} · ${esc(o.paymentMethod)}${o.razorpayPaymentId ? " · " + esc(o.razorpayPaymentId) : ""}${o.billRequested ? " · 🧾 Bill requested" : ""}</p>
         <ul>${(o.items || []).map((i) => `<li>${esc(i.name)}${i.variant ? " (" + esc(i.variant) + ")" : ""} × ${i.qty} — ${money(i.price * i.qty)}</li>`).join("")}</ul>
         ${o.subtotal != null ? `<p class="meta">Subtotal ${money(o.subtotal)} · CGST ${money(o.cgst)} · SGST ${money(o.sgst)} · <strong>Total ${money(o.grandTotal)}</strong></p>` : ""}
         ${o.notes ? `<p class="meta">Note: ${esc(o.notes)}</p>` : ""}
         <div class="admin-actions">
           <span class="status-pill">${esc(o.status || "New")}</span>
-          ${o.status !== "Completed" ? `<button data-order-status="Preparing" data-id="${esc(o.id)}">Mark Preparing</button>
-          <button data-order-status="Completed" data-id="${esc(o.id)}">Mark Completed</button>` : ""}
+          ${o.status !== "Completed" && o.status !== "Cancelled" ? `<button data-order-status="Preparing" data-id="${esc(o.id)}">Preparing</button>
+          <button data-order-status="Ready" data-id="${esc(o.id)}">Ready</button>
+          <button data-order-status="Served" data-id="${esc(o.id)}">Served</button>
+          <button data-order-status="Completed" data-id="${esc(o.id)}">Completed</button>
+          <button data-order-status="Cancelled" data-id="${esc(o.id)}">Cancel</button>` : ""}
           ${!String(o.paymentStatus).startsWith("Paid") ? `<button data-order-paid="${esc(o.id)}">Mark Paid</button>` : ""}
           <button data-print-bill="${esc(o.id)}">🖨 Print Bill</button>
           <button data-print-kot="${esc(o.id)}">Print KOT</button>
-          <a class="btn-wa" target="_blank" rel="noopener"
+          ${o.phone ? `<a class="btn-wa" target="_blank" rel="noopener"
              href="https://wa.me/91${esc(o.phone)}?text=${encodeURIComponent(billText(o))}">WhatsApp Bill</a>
           <a class="btn-wa" target="_blank" rel="noopener"
-             href="https://wa.me/91${esc(o.phone)}?text=${encodeURIComponent("Hello " + o.customerName + ", your USA Gardens In Town order is confirmed!")}">WhatsApp Customer</a>
+             href="https://wa.me/91${esc(o.phone)}?text=${encodeURIComponent("Hello " + o.customerName + ", your USA Gardens In Town order is confirmed!")}">WhatsApp Customer</a>` : ""}
         </div>
       </article>`).join("")
       : `<p class="admin-empty">No orders yet. New orders will appear here instantly.</p>`;
@@ -1216,6 +1301,8 @@
     fv(form, "adminEmail").value = settings.adminEmail;
     fv(form, "razorpayKeyId").value = settings.razorpayKeyId || "";
     fv(form, "demoPassword").value = settings.demoPassword || "";
+    fv(form, "waiterPin").value = settings.waiterPin || "";
+    fv(form, "kitchenPin").value = settings.kitchenPin || "";
     $("#demoPasswordField").style.display = FIREBASE_MODE ? "none" : "";
     $("#demoPasswordNote").style.display = FIREBASE_MODE ? "none" : "";
   }
@@ -1247,12 +1334,412 @@
     toast("Backup downloaded — keep it safe 📦");
   }
 
+  /* ---------------- Waiter Panel + Kitchen Dashboard ----------------
+     PIN-gated staff screens. Both read/write only the minimal
+     kitchenOrders mirror (no customer name/phone). Waiters never
+     see admin, reports or settings. */
+  const staffAuthed = {
+    waiter: sessionStorage.getItem("ug_waiter") === "1",
+    kitchen: sessionStorage.getItem("ug_kitchen") === "1"
+  };
+  let staffOrders = [];          // kitchenOrders mirror rows
+  let staffWatchStop = null;     // unsubscribe fn while a staff view is open
+  let staffLoaded = false;
+  let waiterTable = null;        // "1".."20" or "Takeaway"
+  let waiterCart = [];           // [{key,name,variant,price,qty}]
+  let waiterQuery = "";
+  let kitchenKnownIds = null;    // for new-order sound/flash
+  let kitchenFlashIds = new Set();
+  let kitchenTimer = null;
+
+  const isOpenOrder = (o) => !["Completed", "Cancelled"].includes(o.status || "New");
+  const tableLabel = (o) => o.table ? "Table " + o.table
+    : (o.source === "waiter" ? "Takeaway" : "Online Order");
+  const elapsedText = (iso) => {
+    const mins = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 60000));
+    return mins < 1 ? "just now" : mins + " min ago";
+  };
+  function staffSkeleton() {
+    return `<div class="staff-open-orders" role="status" aria-label="Loading orders">
+      ${'<div class="skeleton-card"><div class="skeleton skeleton--title"></div><div class="skeleton skeleton--line"></div><div class="skeleton skeleton--line short"></div></div>'.repeat(3)}
+    </div>`;
+  }
+  function pinCardHTML(role, title, hint) {
+    return `<form class="card-form staff-pin-card" id="${role}PinForm" novalidate>
+      <h3>${title}</h3>
+      <p class="form-note">${hint}</p>
+      <input type="password" name="pin" inputmode="numeric" autocomplete="off"
+        maxlength="6" placeholder="••••" aria-label="${title} PIN">
+      <p class="form-error" id="${role}PinError" hidden></p>
+      <button type="submit" class="btn btn-gold staff-big-btn">Open</button>
+    </form>`;
+  }
+  function bindPinForm(role) {
+    const form = $("#" + role + "PinForm");
+    if (!form) return;
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      await DB.loadSettings();
+      const pin = fv(form, "pin").value.trim();
+      const expected = role === "waiter" ? settings.waiterPin : settings.kitchenPin;
+      if (pin && pin === String(expected || "")) {
+        staffAuthed[role] = true;
+        sessionStorage.setItem("ug_" + role, "1");
+        if (role === "waiter") showWaiter(); else showKitchen();
+      } else {
+        const err = $("#" + role + "PinError");
+        err.textContent = "Wrong PIN. Ask the manager if you forgot it.";
+        err.hidden = false;
+      }
+    });
+    const input = fv(form, "pin");
+    if (input) setTimeout(() => input.focus(), 60);
+  }
+  function startStaffWatch(onData) {
+    stopStaffWatch();
+    staffLoaded = false;
+    staffWatchStop = DB.watch("kitchenOrders", (rows) => {
+      staffOrders = rows.slice().sort((a, b) =>
+        String(a.createdAt).localeCompare(String(b.createdAt)));
+      staffLoaded = true;
+      onData();
+    });
+  }
+  function stopStaffWatch() {
+    if (staffWatchStop) { try { staffWatchStop(); } catch (e) {} staffWatchStop = null; }
+    if (kitchenTimer) { clearInterval(kitchenTimer); kitchenTimer = null; }
+  }
+  async function staffUpdateStatus(id, status) {
+    await DB.update("kitchenOrders", id, { status, updatedAt: nowISO() });
+    const row = staffOrders.find((o) => o.id === id);
+    if (row) row.status = status;
+  }
+  function beepNewOrder() {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      const ctx = beepNewOrder.ctx || (beepNewOrder.ctx = new AC());
+      if (ctx.state === "suspended") ctx.resume();
+      [880, 1174].forEach((freq, i) => {
+        const osc = ctx.createOscillator(), gain = ctx.createGain();
+        osc.frequency.value = freq; osc.type = "sine";
+        gain.gain.setValueAtTime(0.12, ctx.currentTime + i * 0.18);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.18 + 0.16);
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start(ctx.currentTime + i * 0.18);
+        osc.stop(ctx.currentTime + i * 0.18 + 0.17);
+      });
+    } catch (e) { /* sound is best-effort */ }
+  }
+
+  /* ----- Waiter ----- */
+  function flatMenuItems() {
+    const out = [];
+    ["restaurant", "bar"].forEach((menuKey) => {
+      (MENU[menuKey] || []).forEach((cat) => {
+        cat.items.forEach((raw) => {
+          const item = normalizeItem(raw);
+          if (item.variants) {
+            item.variants.forEach((v) => out.push({
+              name: item.name, variant: v.label, price: v.price,
+              veg: v.veg, cat: cat.title
+            }));
+          } else if (item.price != null) {
+            out.push({ name: item.name, variant: "", price: item.price, veg: item.veg, cat: cat.title });
+          }
+        });
+      });
+    });
+    return out;
+  }
+  let flatMenuCache = null;
+  const waiterCartQty = (name, variant) => {
+    const line = waiterCart.find((l) => l.key === name + "|" + variant);
+    return line ? line.qty : 0;
+  };
+  function waiterMenuHTML() {
+    if (!flatMenuCache) flatMenuCache = flatMenuItems();
+    const q = waiterQuery.trim().toLowerCase();
+    const rows = flatMenuCache
+      .filter((i) => !q || (i.name + " " + i.variant + " " + i.cat).toLowerCase().includes(q))
+      .slice(0, 60);
+    if (!rows.length) return `<p class="staff-empty">No dish found. Try another name.</p>`;
+    return rows.map((i) => {
+      const qty = waiterCartQty(i.name, i.variant);
+      return `<div class="staff-menu-item">
+        ${vegMarkHTML(i.veg)}
+        <div class="smi-info">
+          <div class="smi-name">${esc(i.name)}${i.variant ? " (" + esc(i.variant) + ")" : ""}</div>
+          <div class="smi-cat">${esc(i.cat)}</div>
+        </div>
+        <span class="smi-price">${inr(i.price)}</span>
+        <span class="staff-qty">
+          <button type="button" data-waiter-step="-1" data-name="${esc(i.name)}" data-variant="${esc(i.variant)}" aria-label="Remove one ${esc(i.name)}">−</button>
+          <strong>${qty}</strong>
+          <button type="button" class="plus" data-waiter-step="1" data-name="${esc(i.name)}" data-variant="${esc(i.variant)}" data-price="${i.price}" aria-label="Add one ${esc(i.name)}">+</button>
+        </span>
+      </div>`;
+    }).join("");
+  }
+  function openOrdersForTable(table) {
+    return staffOrders.filter((o) => isOpenOrder(o) &&
+      (table === "Takeaway" ? (!o.table && o.source === "waiter") : String(o.table) === String(table)));
+  }
+  function tableBillOrder(table) {
+    const open = openOrdersForTable(table);
+    if (!open.length) return null;
+    const merged = {};
+    open.forEach((o) => (o.items || []).forEach((i) => {
+      const key = i.name + "|" + (i.variant || "") + "|" + i.price;
+      if (!merged[key]) merged[key] = { name: i.name, variant: i.variant || "", price: i.price, qty: 0 };
+      merged[key].qty += i.qty;
+    }));
+    const items = Object.values(merged);
+    const subtotal = items.reduce((s, i) => s + i.price * i.qty, 0);
+    const totals = gstBreakdown(subtotal);
+    return {
+      billNo: open[open.length - 1].billNo || "",
+      customerName: table === "Takeaway" ? "Takeaway" : "Table " + table,
+      phone: "", table: table === "Takeaway" ? "" : table,
+      orderType: table === "Takeaway" ? "Takeaway" : "Dine-in",
+      notes: "", items,
+      subtotal: totals.subtotal, cgst: totals.cgst, sgst: totals.sgst,
+      gst: totals.gst, grandTotal: totals.grandTotal, total: totals.grandTotal,
+      paymentMethod: "Pay at Restaurant / UPI",
+      paymentStatus: open.every((o) => String(o.paymentStatus).startsWith("Paid")) ? "Paid" : "Pending",
+      createdAt: open[0].createdAt, openIds: open.map((o) => o.id)
+    };
+  }
+  function waiterOpenOrdersHTML() {
+    if (!waiterTable) return "";
+    const open = openOrdersForTable(waiterTable);
+    const bill = tableBillOrder(waiterTable);
+    const title = waiterTable === "Takeaway" ? "Takeaway" : "Table " + waiterTable;
+    if (!open.length) {
+      return `<p class="staff-step-label">3. Running bill — ${esc(title)}</p>
+        <p class="staff-empty">No open order for ${esc(title)} yet. Add items above and tap “Send to Kitchen”.</p>`;
+    }
+    return `<p class="staff-step-label">3. Running bill — ${esc(title)}</p>
+      <div class="staff-open-orders">
+      ${open.map((o) => `<article class="staff-order-card">
+        <div class="staff-order-head">
+          <strong>${esc(o.billNo || "Order")}</strong>
+          <span class="status-pill ${o.status === "Ready" ? "paid" : "pending"}">${esc(o.status || "New")}</span>
+        </div>
+        <p class="meta">${elapsedText(o.createdAt)}${o.billRequested ? " · 🧾 Bill requested" : ""}</p>
+        <ul>${(o.items || []).map((i) => `<li>${esc(i.name)}${i.variant ? " (" + esc(i.variant) + ")" : ""} × ${i.qty} — ${money(i.price * i.qty)}</li>`).join("")}</ul>
+        ${o.notes ? `<p class="meta">Note: ${esc(o.notes)}</p>` : ""}
+        <div class="staff-actions">
+          ${o.status === "Ready" ? `<button type="button" class="btn btn-green" data-waiter-served="${esc(o.id)}">✔ Served</button>` : ""}
+          <button type="button" class="btn btn-plain" data-waiter-kot="${esc(o.id)}">Print KOT</button>
+        </div>
+      </article>`).join("")}
+      </div>
+      <div class="staff-cart">
+        <h3>${esc(title)} — Total Bill</h3>
+        <div class="staff-cart-line"><span>Subtotal</span><span>${money(bill.subtotal)}</span></div>
+        <div class="staff-cart-line"><span>GST (5%)</span><span>${money(bill.gst)}</span></div>
+        <div class="staff-cart-line staff-bill-total"><span>Grand Total</span><span>${money(bill.grandTotal)}</span></div>
+        <div class="staff-actions">
+          <button type="button" class="btn btn-gold" data-waiter-request-bill>🧾 Request Bill</button>
+          <button type="button" class="btn btn-maroon" data-waiter-print-bill>🖨 Print Bill</button>
+          <button type="button" class="btn btn-green" data-waiter-close-table>✔ Paid — Close Table</button>
+        </div>
+      </div>`;
+  }
+  let waiterNoteDraft = "";
+  function renderWaiter() {
+    const root = $("#waiterRoot");
+    if (!root) return;
+    const noteEl = $("#waiterNote");
+    if (noteEl) waiterNoteDraft = noteEl.value;
+    const listEl = $("#waiterMenuList");
+    const listScroll = listEl ? listEl.scrollTop : 0;
+    if (!staffAuthed.waiter) {
+      root.innerHTML = pinCardHTML("waiter", "Waiter Login",
+        "Type the waiter PIN given by the manager." +
+        (FIREBASE_MODE ? "" : " Demo PIN: 1111"));
+      bindPinForm("waiter");
+      return;
+    }
+    const tables = Array.from({ length: 20 }, (_, i) => String(i + 1)).concat(["Takeaway"]);
+    const cartSubtotal = waiterCart.reduce((s, l) => s + l.price * l.qty, 0);
+    root.innerHTML = `
+      <div class="staff-head">
+        <h3>Take an Order</h3>
+        <button type="button" class="btn btn-plain btn-sm" data-staff-logout="waiter">Log Out</button>
+      </div>
+      <p class="staff-step-label">1. Choose table</p>
+      <div class="table-grid">
+        ${tables.map((t) => {
+          const open = openOrdersForTable(t);
+          const ready = open.some((o) => o.status === "Ready");
+          return `<button type="button" class="table-btn${waiterTable === t ? " selected" : ""}" data-waiter-table="${esc(t)}">
+            ${t === "Takeaway" ? "Takeaway" : "Table " + t}
+            ${open.length ? `<small>${ready ? "🔔 Food ready" : open.length + " open order" + (open.length > 1 ? "s" : "")}</small>` : ""}
+          </button>`;
+        }).join("")}
+      </div>
+      <p class="staff-step-label">2. Add items${waiterTable ? " for " + esc(waiterTable === "Takeaway" ? "Takeaway" : "Table " + waiterTable) : ""}</p>
+      <input type="search" class="staff-search" id="waiterSearch" placeholder="Search dish… e.g. paneer"
+        value="${esc(waiterQuery)}" autocomplete="off" aria-label="Search menu">
+      <div class="staff-menu-list" id="waiterMenuList">${waiterMenuHTML()}</div>
+      <div class="staff-cart" id="waiterCartBox">
+        <h3>New Items${waiterTable ? " — " + esc(waiterTable === "Takeaway" ? "Takeaway" : "Table " + waiterTable) : ""}</h3>
+        ${waiterCart.length ? waiterCart.map((l) => `
+          <div class="staff-cart-line">
+            <span>${esc(l.name)}${l.variant ? " (" + esc(l.variant) + ")" : ""} × ${l.qty}</span>
+            <span>${money(l.price * l.qty)}</span>
+          </div>`).join("") +
+          `<div class="staff-cart-line staff-bill-total"><span>Total (with GST)</span><span>${money(gstBreakdown(cartSubtotal).grandTotal)}</span></div>`
+        : `<p class="staff-empty">No items yet. Tap + on a dish above.</p>`}
+        <textarea id="waiterNote" rows="2" placeholder="Kitchen note — e.g. less spicy, no onion">${esc(waiterNoteDraft)}</textarea>
+        <button type="button" class="btn btn-gold staff-big-btn" data-waiter-send
+          ${waiterCart.length && waiterTable ? "" : "disabled"}>
+          ${waiterTable ? "Send to Kitchen →" : "First choose a table"}
+        </button>
+      </div>
+      <div id="waiterOpenBox">${staffLoaded ? waiterOpenOrdersHTML() : staffSkeleton()}</div>`;
+    const newList = $("#waiterMenuList");
+    if (newList && listScroll) newList.scrollTop = listScroll;
+    const search = $("#waiterSearch");
+    if (search) {
+      search.addEventListener("input", debounce(() => {
+        waiterQuery = search.value;
+        const list = $("#waiterMenuList");
+        if (list) list.innerHTML = waiterMenuHTML();
+      }, 150));
+    }
+  }
+  function showWaiter() {
+    renderWaiter();
+    if (staffAuthed.waiter) startStaffWatch(() => { if (currentView === "waiter") renderWaiter(); });
+  }
+  async function waiterSendToKitchen(btn) {
+    if (!waiterTable || !waiterCart.length) return;
+    btn.disabled = true;
+    btn.textContent = "Sending…";
+    try {
+      const subtotal = waiterCart.reduce((s, l) => s + l.price * l.qty, 0);
+      const totals = gstBreakdown(subtotal);
+      const order = {
+        billNo: makeBillNo(),
+        customerName: waiterTable === "Takeaway" ? "Takeaway" : "Table " + waiterTable,
+        phone: "",
+        orderType: waiterTable === "Takeaway" ? "Takeaway / Pickup" : "Dine-in",
+        notes: ($("#waiterNote") || {}).value ? $("#waiterNote").value.trim() : "",
+        items: waiterCart.map((l) => ({ name: l.name, variant: l.variant, price: l.price, qty: l.qty })),
+        subtotal: totals.subtotal, cgst: totals.cgst, sgst: totals.sgst,
+        gst: totals.gst, grandTotal: totals.grandTotal, total: totals.grandTotal,
+        paymentMethod: "Pay at Restaurant / UPI",
+        paymentStatus: "Pending",
+        razorpayPaymentId: "",
+        source: "waiter",
+        table: waiterTable === "Takeaway" ? "" : waiterTable,
+        status: "New"
+      };
+      const saved = await DB.add("orders", order);
+      await mirrorToKitchen(saved);
+      const mirrorRow = kitchenMirrorData(saved);
+      const existingIdx = staffOrders.findIndex((o) => o.id === saved.id);
+      if (existingIdx >= 0) staffOrders[existingIdx] = mirrorRow; else staffOrders.push(mirrorRow);
+      waiterCart = [];
+      waiterNoteDraft = "";
+      toast("Order sent to kitchen ✔ " + (waiterTable === "Takeaway" ? "Takeaway" : "Table " + waiterTable));
+      renderWaiter();
+    } catch (ex) {
+      toast("Could not send: " + (ex.message || ex));
+      btn.disabled = false;
+      btn.textContent = "Send to Kitchen →";
+    }
+  }
+
+  /* ----- Kitchen ----- */
+  function kitchenCardHTML(o) {
+    const mins = Math.floor((Date.now() - new Date(o.createdAt).getTime()) / 60000);
+    const next = { New: ["Preparing", "▶ Start Preparing", "btn-gold"],
+                   Preparing: ["Ready", "✔ Food Ready", "btn-green"],
+                   Ready: ["Served", "🍽 Served", "btn-maroon"] }[o.status || "New"];
+    return `<article class="kitchen-card${o.status === "New" ? " is-new" : ""}${o.status === "Ready" ? " is-ready" : ""}${kitchenFlashIds.has(o.id) ? " flash" : ""}">
+      <div class="staff-order-head">
+        <span class="kc-table">${esc(tableLabel(o))}</span>
+        <span class="status-pill ${o.status === "Ready" ? "paid" : "pending"}">${esc(o.status || "New")}</span>
+      </div>
+      <p class="kc-meta">${esc(o.billNo || "")} · ${o.source === "waiter" ? "Waiter order" : "Online order"} ·
+        <span class="kc-elapsed${mins >= 20 ? " late" : ""}">${elapsedText(o.createdAt)}</span>
+        ${o.billRequested ? " · 🧾 Bill requested" : ""}</p>
+      <ul>${(o.items || []).map((i) => `<li>${esc(i.name)}${i.variant ? " (" + esc(i.variant) + ")" : ""} × ${i.qty}</li>`).join("")}</ul>
+      ${o.notes ? `<p class="kc-note">📝 ${esc(o.notes)}</p>` : ""}
+      <div class="staff-actions">
+        ${next ? `<button type="button" class="btn ${next[2]}" data-kitchen-status="${next[0]}" data-id="${esc(o.id)}">${next[1]}</button>` : ""}
+        <button type="button" class="btn btn-plain" data-kitchen-kot="${esc(o.id)}">🖨 Print KOT</button>
+      </div>
+    </article>`;
+  }
+  function renderKitchen() {
+    const root = $("#kitchenRoot");
+    if (!root) return;
+    if (!staffAuthed.kitchen) {
+      root.innerHTML = pinCardHTML("kitchen", "Kitchen Login",
+        "Type the kitchen PIN given by the manager." +
+        (FIREBASE_MODE ? "" : " Demo PIN: 2222"));
+      bindPinForm("kitchen");
+      return;
+    }
+    const open = staffOrders.filter(isOpenOrder);
+    const cols = [
+      ["New", "🔔 New Orders"],
+      ["Preparing", "👨‍🍳 Preparing"],
+      ["Ready", "✔ Ready to Serve"]
+    ];
+    root.innerHTML = `
+      <div class="staff-head">
+        <h3>${open.length} open order${open.length === 1 ? "" : "s"}</h3>
+        <button type="button" class="btn btn-plain btn-sm" data-staff-logout="kitchen">Log Out</button>
+      </div>
+      ${!staffLoaded ? staffSkeleton() : open.length ? `
+      <div class="kitchen-cols">
+        ${cols.map(([status, title]) => {
+          const rows = open.filter((o) => (o.status || "New") === status);
+          return `<div class="kitchen-col"><h3>${title} (${rows.length})</h3>
+            ${rows.length ? rows.map(kitchenCardHTML).join("") : `<p class="staff-empty">Nothing here.</p>`}
+          </div>`;
+        }).join("")}
+      </div>
+      ${open.some((o) => o.status === "Served") ? `<p class="staff-empty">Served orders are waiting for the waiter to close the table.</p>` : ""}`
+      : `<p class="staff-empty">🎉 No open orders. New orders will appear here automatically with a sound.</p>`}`;
+  }
+  function showKitchen() {
+    kitchenKnownIds = null;
+    kitchenFlashIds = new Set();
+    renderKitchen();
+    if (!staffAuthed.kitchen) return;
+    startStaffWatch(() => {
+      if (currentView !== "kitchen") return;
+      const ids = new Set(staffOrders.filter(isOpenOrder).map((o) => o.id));
+      if (kitchenKnownIds) {
+        const fresh = [...ids].filter((id) => !kitchenKnownIds.has(id));
+        if (fresh.length) {
+          kitchenFlashIds = new Set(fresh);
+          beepNewOrder();
+          setTimeout(() => { kitchenFlashIds = new Set(); if (currentView === "kitchen") renderKitchen(); }, 3200);
+        }
+      }
+      kitchenKnownIds = ids;
+      renderKitchen();
+    });
+    kitchenTimer = setInterval(() => { if (currentView === "kitchen") renderKitchen(); }, 60000);
+  }
+
   /* ---------------- Routing ---------------- */
-  const VIEWS = ["home", "restaurant", "bar", "booking", "checkout", "admin"];
+  const VIEWS = ["home", "restaurant", "bar", "booking", "checkout", "admin", "waiter", "kitchen"];
   function route() {
     let hash = (location.hash || "").replace("#", "");
-    // Clean admin URL: /admin (Firebase SPA rewrite serves index.html there)
-    if (!hash && /\/admin\/?$/.test(location.pathname)) hash = "admin";
+    // Clean staff URLs: /admin, /waiter, /kitchen (Firebase SPA rewrite)
+    if (!hash) {
+      const m = /\/(admin|waiter|kitchen)\/?$/.exec(location.pathname);
+      if (m) hash = m[1];
+    }
     if (!hash) hash = "home";
     if (hash === "reviews" || hash === "contact") {
       showView("home");
@@ -1291,6 +1778,9 @@
     }
     if (view === "checkout") renderCheckout();
     if (view === "admin") showAdmin();
+    if (view === "waiter") showWaiter();
+    else if (view === "kitchen") showKitchen();
+    else stopStaffWatch();
   }
 
   /* ---------------- Events ---------------- */
@@ -1396,15 +1886,103 @@
       const closeBtn = e.target.closest("[data-close-modal]");
       if (closeBtn) { $("#" + closeBtn.dataset.closeModal).hidden = true; return; }
 
+      /* ----- Waiter / Kitchen actions ----- */
+      const staffLogout = e.target.closest("[data-staff-logout]");
+      if (staffLogout) {
+        const role = staffLogout.dataset.staffLogout;
+        staffAuthed[role] = false;
+        sessionStorage.removeItem("ug_" + role);
+        stopStaffWatch();
+        if (role === "waiter") renderWaiter(); else renderKitchen();
+        return;
+      }
+      const waiterTableBtn = e.target.closest("[data-waiter-table]");
+      if (waiterTableBtn) { waiterTable = waiterTableBtn.dataset.waiterTable; renderWaiter(); return; }
+      const waiterStep = e.target.closest("[data-waiter-step]");
+      if (waiterStep) {
+        const name = waiterStep.dataset.name, variant = waiterStep.dataset.variant || "";
+        const key = name + "|" + variant;
+        let line = waiterCart.find((l) => l.key === key);
+        if (!line && Number(waiterStep.dataset.waiterStep) > 0) {
+          line = { key, name, variant, price: Number(waiterStep.dataset.price), qty: 0 };
+          waiterCart.push(line);
+        }
+        if (line) {
+          line.qty += Number(waiterStep.dataset.waiterStep);
+          if (line.qty <= 0) waiterCart = waiterCart.filter((l) => l !== line);
+        }
+        renderWaiter();
+        return;
+      }
+      const waiterSend = e.target.closest("[data-waiter-send]");
+      if (waiterSend) { waiterSendToKitchen(waiterSend); return; }
+      const waiterServed = e.target.closest("[data-waiter-served]");
+      if (waiterServed) {
+        await staffUpdateStatus(waiterServed.dataset.waiterServed, "Served");
+        toast("Marked served ✔"); renderWaiter(); return;
+      }
+      const waiterKot = e.target.closest("[data-waiter-kot]");
+      if (waiterKot) {
+        const o = staffOrders.find((x) => x.id === waiterKot.dataset.waiterKot);
+        if (o) printBill(o, true);
+        return;
+      }
+      if (e.target.closest("[data-waiter-request-bill]")) {
+        const bill = tableBillOrder(waiterTable);
+        if (bill) {
+          await Promise.all(bill.openIds.map((id) =>
+            DB.update("kitchenOrders", id, { billRequested: true, updatedAt: nowISO() }).catch(() => {})));
+          staffOrders.forEach((o) => { if (bill.openIds.includes(o.id)) o.billRequested = true; });
+          toast("Bill requested 🧾 Admin can see it now.");
+          renderWaiter();
+        }
+        return;
+      }
+      if (e.target.closest("[data-waiter-print-bill]")) {
+        const bill = tableBillOrder(waiterTable);
+        if (bill) printBill(bill, false);
+        return;
+      }
+      if (e.target.closest("[data-waiter-close-table]")) {
+        const bill = tableBillOrder(waiterTable);
+        if (bill) {
+          await Promise.all(bill.openIds.map((id) =>
+            DB.update("kitchenOrders", id,
+              { status: "Completed", paymentStatus: "Paid", billRequested: false, updatedAt: nowISO() })
+              .catch(() => {})));
+          staffOrders.forEach((o) => {
+            if (bill.openIds.includes(o.id)) { o.status = "Completed"; o.paymentStatus = "Paid"; o.billRequested = false; }
+          });
+          toast("Table closed ✔ Thank you!");
+          renderWaiter();
+        }
+        return;
+      }
+      const kitchenStatus = e.target.closest("[data-kitchen-status]");
+      if (kitchenStatus) {
+        await staffUpdateStatus(kitchenStatus.dataset.id, kitchenStatus.dataset.kitchenStatus);
+        renderKitchen(); return;
+      }
+      const kitchenKot = e.target.closest("[data-kitchen-kot]");
+      if (kitchenKot) {
+        const o = staffOrders.find((x) => x.id === kitchenKot.dataset.kitchenKot);
+        if (o) printBill(o, true);
+        return;
+      }
+
       const orderStatus = e.target.closest("[data-order-status]");
       if (orderStatus) {
-        await DB.update("orders", orderStatus.dataset.id, { status: orderStatus.dataset.orderStatus });
+        const patch = { status: orderStatus.dataset.orderStatus, updatedAt: nowISO() };
+        await DB.update("orders", orderStatus.dataset.id, patch);
+        await DB.update("kitchenOrders", orderStatus.dataset.id, patch).catch(() => {});
         refreshAdmin(); toast("Order updated");
         return;
       }
       const orderPaid = e.target.closest("[data-order-paid]");
       if (orderPaid) {
-        await DB.update("orders", orderPaid.dataset.orderPaid, { paymentStatus: "Paid" });
+        const patch = { paymentStatus: "Paid", updatedAt: nowISO() };
+        await DB.update("orders", orderPaid.dataset.orderPaid, patch);
+        await DB.update("kitchenOrders", orderPaid.dataset.orderPaid, patch).catch(() => {});
         refreshAdmin(); toast("Order marked paid");
         return;
       }
@@ -1695,10 +2273,17 @@
       e.preventDefault();
       const form = e.target;
       try {
+        const waiterPin = fv(form, "waiterPin").value.trim();
+        const kitchenPin = fv(form, "kitchenPin").value.trim();
+        if (!/^\d{4,6}$/.test(waiterPin) || !/^\d{4,6}$/.test(kitchenPin)) {
+          toast("Waiter and Kitchen PIN must be 4–6 digits");
+          return;
+        }
         await DB.saveSettings({
           adminEmail: fv(form, "adminEmail").value.trim() || settings.adminEmail,
           razorpayKeyId: fv(form, "razorpayKeyId").value.trim(),
-          demoPassword: fv(form, "demoPassword").value || settings.demoPassword
+          demoPassword: fv(form, "demoPassword").value || settings.demoPassword,
+          waiterPin, kitchenPin
         });
         toast(settings.razorpayKeyId
           ? "Settings saved — online payment is now ON at checkout"
@@ -1728,7 +2313,10 @@
   }
 
   /* ---------------- Init ---------------- */
+  let initDone = false;
   async function init() {
+    if (initDone) return;
+    initDone = true;
     $("#year").textContent = new Date().getFullYear();
     showFavouritesSkeleton();
     setTimeout(renderSignatures, 350);

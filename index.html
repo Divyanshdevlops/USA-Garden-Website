@@ -476,6 +476,15 @@
             <input type="text" name="demoPassword" placeholder="admin123">
           </label>
           <p class="form-note" id="demoPasswordNote">Demo mode only. Once Firebase is connected, the password is managed in Firebase Authentication.</p>
+          <label>Waiter PIN (4–6 digits)
+            <input type="text" name="waiterPin" inputmode="numeric" maxlength="6" placeholder="1111">
+          </label>
+          <label>Kitchen PIN (4–6 digits)
+            <input type="text" name="kitchenPin" inputmode="numeric" maxlength="6" placeholder="2222">
+          </label>
+          <p class="form-note">Waiters open <strong>/waiter</strong> and kitchen staff open <strong>/kitchen</strong> and type their PIN.
+          Change the default PINs (waiter 1111, kitchen 2222) before giving the links to staff.
+          A PIN is a simple staff gate, not full security — do not share the admin password with staff.</p>
           <button type="submit" class="btn btn-gold">Save Settings</button>
         </form>
         <div class="card-form backup-card">
@@ -486,6 +495,26 @@
           <button type="button" class="btn btn-gold" id="downloadBackupBtn">⬇ Download Backup</button>
         </div>
       </div>
+    </div>
+  </section>
+
+  <!-- ======= WAITER PANEL ======= -->
+  <section class="view" id="view-waiter" hidden>
+    <div class="container section staff-wrap">
+      <p class="kicker kicker--center">Staff Only</p>
+      <h2 class="section-title">Waiter Panel</h2>
+      <div class="gold-rule" aria-hidden="true"><span></span></div>
+      <div id="waiterRoot"></div>
+    </div>
+  </section>
+
+  <!-- ======= KITCHEN DASHBOARD ======= -->
+  <section class="view" id="view-kitchen" hidden>
+    <div class="container section staff-wrap">
+      <p class="kicker kicker--center">Staff Only</p>
+      <h2 class="section-title">Kitchen Dashboard</h2>
+      <div class="gold-rule" aria-hidden="true"><span></span></div>
+      <div id="kitchenRoot"></div>
     </div>
   </section>
 </main>
@@ -510,6 +539,8 @@
         <a href="#booking">Book a Table</a>
         <a href="#reviews">Google Reviews</a>
         <a href="/admin">Admin Login</a>
+        <a href="/waiter">Waiter Panel</a>
+        <a href="/kitchen">Kitchen Dashboard</a>
       </p>
     </div>
     <div>

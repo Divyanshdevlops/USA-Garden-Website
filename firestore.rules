@@ -5,9 +5,31 @@ service cloud.firestore {
       return request.auth != null
         && request.auth.token.email == 'pvtdivyansh9@gmail.com';
     }
+    // Full orders (customer name/phone inside): anyone may place one,
+    // only the admin can read or change them. Waiter/kitchen screens
+    // never read this collection.
     match /orders/{id} {
       allow create: if true;
       allow read, update, delete: if isAdmin();
+    }
+    // Kitchen mirror: minimal copy of each order for waiter/kitchen
+    // screens — table, items, note, status, totals. NO customer
+    // name, NO phone. Staff PINs are a convenience gate in the app,
+    // so these docs are readable without login; that is why nothing
+    // personal is stored here. Updates may only touch status fields.
+    match /kitchenOrders/{id} {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasOnly(
+        ['id', 'billNo', 'source', 'table', 'orderType', 'notes', 'items',
+         'subtotal', 'cgst', 'sgst', 'gst', 'grandTotal', 'paymentMethod',
+         'paymentStatus', 'status', 'billRequested', 'createdAt', 'updatedAt'])
+        && request.resource.data.id == id
+        && request.resource.data.source in ['online', 'waiter']
+        && request.resource.data.status == 'New';
+      allow update: if isAdmin()
+        || request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['status', 'billRequested', 'paymentStatus', 'updatedAt']);
+      allow delete: if isAdmin();
     }
     match /bookings/{id} {
       allow create: if true;
@@ -23,6 +45,10 @@ service cloud.firestore {
       allow create: if true;
       allow read, delete: if isAdmin();
     }
+    // Settings include the waiter/kitchen PINs (public read is needed
+    // for the PIN check). PINs are a staff convenience gate only —
+    // real security is the admin login above. Change PINs in
+    // Admin → Settings if they leak.
     match /settings/{id} {
       allow read: if true;
       allow write: if isAdmin();
