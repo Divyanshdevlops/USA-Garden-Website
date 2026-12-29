@@ -448,7 +448,7 @@
       </div>`;
     }
     return `<article class="menu-item" id="item-${menuKey}-${catId}-${slugify(item.name)}">
-      <img class="menu-item-thumb" src="${itemThumb(item.name, catId)}" alt="${esc(item.name)}" loading="lazy" width="68" height="68">
+      <img class="menu-item-thumb" src="${itemThumb(item.name, catId)}" alt="${esc(item.name)}" loading="lazy" width="68" height="68" onerror="this.style.opacity=0">
       <div class="menu-item-info">
         <div class="menu-item-name">${vegMarkHTML(isVegShown)}${esc(item.name)}</div>
         ${item.desc ? `<p class="menu-item-desc">${esc(item.desc)}</p>` : ""}
@@ -1442,10 +1442,13 @@
           if (item.variants) {
             item.variants.forEach((v) => out.push({
               name: item.name, variant: v.label, price: v.price,
-              veg: v.veg, cat: cat.title
+              veg: v.veg, cat: cat.title, catId: cat.id, desc: item.desc
             }));
           } else if (item.price != null) {
-            out.push({ name: item.name, variant: "", price: item.price, veg: item.veg, cat: cat.title });
+            out.push({
+              name: item.name, variant: "", price: item.price, veg: item.veg,
+              cat: cat.title, catId: cat.id, desc: item.desc
+            });
           }
         });
       });
@@ -1461,24 +1464,35 @@
     if (!flatMenuCache) flatMenuCache = flatMenuItems();
     const q = waiterQuery.trim().toLowerCase();
     const rows = flatMenuCache
-      .filter((i) => !q || (i.name + " " + i.variant + " " + i.cat).toLowerCase().includes(q))
+      .filter((i) => !q || (i.name + " " + i.variant + " " + i.cat + " " + (i.desc || "")).toLowerCase().includes(q))
       .slice(0, 60);
     if (!rows.length) return `<p class="staff-empty">No dish found. Try another name.</p>`;
     return rows.map((i) => {
       const qty = waiterCartQty(i.name, i.variant);
-      return `<div class="staff-menu-item">
-        ${vegMarkHTML(i.veg)}
-        <div class="smi-info">
-          <div class="smi-name">${esc(i.name)}${i.variant ? " (" + esc(i.variant) + ")" : ""}</div>
-          <div class="smi-cat">${esc(i.cat)}</div>
+      const label = i.name + (i.variant ? " (" + i.variant + ")" : "");
+      const control = qty
+        ? `<span class="staff-qty smc-stepper">
+            <button type="button" data-waiter-step="-1" data-name="${esc(i.name)}" data-variant="${esc(i.variant)}" aria-label="Remove one ${esc(label)}">−</button>
+            <strong aria-label="${qty} in order">${qty}</strong>
+            <button type="button" class="plus" data-waiter-step="1" data-name="${esc(i.name)}" data-variant="${esc(i.variant)}" data-price="${i.price}" aria-label="Add one more ${esc(label)}">+</button>
+          </span>`
+        : `<button type="button" class="smc-add" data-waiter-step="1" data-name="${esc(i.name)}" data-variant="${esc(i.variant)}" data-price="${i.price}" aria-label="Add ${esc(label)} to order">＋ Add</button>`;
+      return `<article class="staff-menu-card${qty ? " in-cart" : ""}">
+        <div class="smc-media">
+          <img src="${itemThumb(i.name, i.catId, 400)}" alt="${esc(i.name)}" loading="lazy" width="400" height="300" onerror="this.style.opacity=0">
+          <span class="smc-veg ${i.veg ? "is-veg" : "is-nonveg"}">${vegMarkHTML(i.veg)}${i.veg ? "Veg" : "Non-veg"}</span>
+          ${qty ? `<span class="smc-qty-badge" aria-hidden="true">× ${qty}</span>` : ""}
         </div>
-        <span class="smi-price">${inr(i.price)}</span>
-        <span class="staff-qty">
-          <button type="button" data-waiter-step="-1" data-name="${esc(i.name)}" data-variant="${esc(i.variant)}" aria-label="Remove one ${esc(i.name)}">−</button>
-          <strong>${qty}</strong>
-          <button type="button" class="plus" data-waiter-step="1" data-name="${esc(i.name)}" data-variant="${esc(i.variant)}" data-price="${i.price}" aria-label="Add one ${esc(i.name)}">+</button>
-        </span>
-      </div>`;
+        <div class="smc-body">
+          <div class="smc-name">${esc(i.name)}</div>
+          ${i.variant ? `<div class="smc-variant">${esc(i.variant)}</div>` : ""}
+          <p class="smc-desc">${esc(i.desc || i.cat)}</p>
+          <div class="smc-foot">
+            <span class="smc-price">${inr(i.price)}</span>
+            ${control}
+          </div>
+        </div>
+      </article>`;
     }).join("");
   }
   function openOrdersForTable(table) {
